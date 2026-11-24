@@ -1,6 +1,6 @@
 //! Icon paths inside the embedded assets.
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Icon {
     Add,
     AccessTime,
@@ -205,6 +205,14 @@ pub enum Icon {
 }
 
 impl Icon {
+    /// Its name in a desktop theme's `[icons]` (snake_case: `play_arrow`,
+    /// `grid_view`), from its file name.
+    pub fn theme_key(self) -> String {
+        let path = self.path();
+        let name = path.strip_prefix("icons/").unwrap_or(path);
+        name.strip_suffix(".svg").unwrap_or(name).replace('-', "_")
+    }
+
     pub fn path(self) -> &'static str {
         use Icon::*;
         match self {
@@ -383,5 +391,20 @@ impl Icon {
             EmuAres => "icons/emu-ares.svg",
             EmuSameBoy => "icons/emu-sameboy.svg",
         }
+    }
+}
+
+#[cfg(test)]
+mod theme_key_tests {
+    use super::Icon;
+
+    #[test]
+    fn a_theme_names_an_icon_in_snake_case() {
+        assert_eq!(Icon::PlayArrow.theme_key(), "play_arrow");
+        assert_eq!(Icon::GridView.theme_key(), "grid_view");
+        assert_eq!(Icon::Settings.theme_key(), "settings");
+        assert_eq!(Icon::Menu.theme_key(), "menu");
+        assert_eq!(Icon::Star.theme_key(), "star");
+        assert_eq!(Icon::Tune.theme_key(), "tune");
     }
 }

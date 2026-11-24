@@ -1004,7 +1004,7 @@ pub fn heading_font() -> SharedString {
     if super::active() {
         look::fonts().0.into()
     } else {
-        theme::font_heading().into()
+        theme::font_heading()
     }
 }
 

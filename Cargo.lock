@@ -4186,6 +4186,7 @@ dependencies = [
  "heronite-minecraft",
  "heronite-mods",
  "heronite-overlay",
+ "heronite-package",
  "heronite-platform",
  "heronite-saves",
  "heronite-share",
@@ -4194,6 +4195,7 @@ dependencies = [
  "heronite-storage",
  "heronite-sunshine",
  "heronite-sync",
+ "heronite-themes",
  "heronite-update",
  "heronite-wine",
  "heronite-xbox",
@@ -4206,6 +4208,7 @@ dependencies = [
  "notify-rust",
  "raw-window-handle",
  "rust-embed",
+ "semver",
  "serde_json",
  "shlex 2.0.1",
  "signal-hook",
@@ -4641,6 +4644,7 @@ dependencies = [
  "heronite-data",
  "heronite-images",
  "heronite-metadata",
+ "heronite-package",
  "heronite-platform",
  "log",
  "parking_lot 0.13.0",
@@ -4721,6 +4725,23 @@ dependencies = [
  "tempfile",
  "x11rb",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "heronite-package"
+version = "1.8.0"
+dependencies = [
+ "anyhow",
+ "heronite-data",
+ "heronite-platform",
+ "log",
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "url",
+ "zip",
 ]
 
 [[package]]
@@ -4881,6 +4902,31 @@ dependencies = [
  "serde_json",
  "sha2 0.11.1",
  "tempfile",
+ "zip",
+]
+
+[[package]]
+name = "heronite-themes"
+version = "1.8.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "heronite-data",
+ "heronite-images",
+ "heronite-metadata",
+ "heronite-package",
+ "image",
+ "log",
+ "roxmltree 0.21.1",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "toml 0.8.23",
+ "ttf-parser",
+ "url",
+ "usvg 0.46.0",
  "zip",
 ]
 
