@@ -68,7 +68,7 @@ pub enum Origin {
     /// A file or a folder the user chose: nobody checked it.
     File,
     /// The app's own list: its files are the ones that list names.
-    Heronite,
+    Heronited,
     /// A list the user added (its address).
     List(String),
     /// A list the user removed since.
