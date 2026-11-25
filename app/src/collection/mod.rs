@@ -15,6 +15,7 @@ mod copies;
 mod data;
 mod debug;
 mod desktop_pad;
+mod desktop_script;
 mod dock;
 mod downloads_pill;
 mod emulation;
@@ -162,6 +163,8 @@ struct CollectionToast {
 pub struct CollectionView {
     started: Instant,
     first_frame_logged: bool,
+    /// `HERONITE_DEBUG_DESKTOP` was started (`desktop_script.rs`).
+    desktop_script_started: bool,
     data_paths: DataPaths,
     app_paths: AppPaths,
     lib: Option<Arc<Library>>,
@@ -434,6 +437,7 @@ impl CollectionView {
         let mut this = Self {
             started,
             first_frame_logged: false,
+            desktop_script_started: false,
             data_paths,
             app_paths,
             lib: None,
@@ -869,6 +873,7 @@ impl CollectionView {
             self.first_frame_logged = true;
             log::info!("first render after {:?}", self.started.elapsed());
         }
+        self.desktop_script(window, cx);
         self.images.drop_evicted(window);
         self.open_pending_debug_dialog(window, cx);
         self.open_whats_new(cx);
@@ -1187,11 +1192,17 @@ impl CollectionView {
     }
 }
 
-/// Logs how long `CollectionView::render` took (RUST_LOG=debug).
+/// Logs how long `CollectionView::render` took (RUST_LOG=debug), and any
+/// render that took more than a frame at 60 Hz in the normal log.
 struct RenderTimer(Instant);
 
 impl Drop for RenderTimer {
     fn drop(&mut self) {
-        log::debug!("render {:?}", self.0.elapsed());
+        let took = self.0.elapsed();
+        if took > std::time::Duration::from_millis(16) {
+            log::info!("slow render: {took:?}");
+        } else {
+            log::debug!("render {took:?}");
+        }
     }
 }
