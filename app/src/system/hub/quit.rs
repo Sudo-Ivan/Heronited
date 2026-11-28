@@ -267,7 +267,11 @@ pub(super) fn graceful_quit(cx: &mut App) {
             }
         }
         log::info!("goodbye");
-        cx.update(|cx| cx.quit());
+        cx.update(|cx| {
+            let data = hub.0.borrow().data_paths.clone();
+            crate::system::crashmark::clear(&heronite_data::AppPaths::for_data(&data).cache);
+            cx.quit()
+        });
     })
     .detach();
 }

@@ -120,8 +120,8 @@ impl SettingsPanel {
                 "check-updates",
                 "checkForUpdatesOnStartup",
                 true,
-                tr!("Check for game updates at startup"),
-                Some(tr!("Off, updates are only looked for when you refresh a store's library. Automatic updates still check on their own.")),
+                tr!("Check for game updates"),
+                Some(tr!("At startup and every few hours while the app runs, which also keeps the connected stores' libraries fresh. Off, updates are only looked for when you refresh a store's library. Automatic updates still check on their own.")),
                 false,
                 cx,
             ))

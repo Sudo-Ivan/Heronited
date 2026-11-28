@@ -149,6 +149,15 @@ fn main() {
         let app = heronite_data::AppPaths::for_data(&data_paths);
         heronite_shortcuts::sweep_stale_temps_at_startup(&data_paths, &app);
     });
+    // From here this process is the instance: the crash mark goes in, and a
+    // mark still there is the last run ending in a crash or a kill.
+    {
+        let data_paths = heronite_data::DataPaths::detect();
+        let app = heronite_data::AppPaths::for_data(&data_paths);
+        if let Some(dirty) = system::crashmark::mark(&app.cache) {
+            system::crashmark::report(&dirty);
+        }
+    }
 
     gpui_kit::application()
         .with_assets(assets::Assets)

@@ -52,10 +52,13 @@ impl Downloads {
             loop {
                 let h = data_paths.clone();
                 let (on_startup, auto) = cx.background_spawn(async move { update_settings(&h) }).await;
-                // The startup check is what `checkForUpdatesOnStartup` asks
-                // for (Heroic checks game updates then regardless); the
-                // periodic ones only matter for unattended auto-updates.
-                if ((first && on_startup) || auto) && this.update(cx, |this, cx| this.check_for_updates(true, cx)).is_err() {
+                // `checkForUpdatesOnStartup` keeps the libraries of the
+                // connected stores fresh on the periodic rounds too, so a
+                // game bought while the app runs shows up without a manual
+                // refresh; `autoUpdateGames` only decides whether the updates
+                // found are queued by themselves.
+                let check = if first { on_startup } else { on_startup || auto };
+                if check && this.update(cx, |this, cx| this.check_for_updates(true, cx)).is_err() {
                     break;
                 }
                 first = false;

@@ -119,7 +119,7 @@ const INDEX: &[(Section, &[&str])] = &[
             "nile binary",
             "Updates",
             "Download games without HTTPS",
-            "Check for game updates at startup",
+            "Check for game updates",
             "Automatically update games",
         ],
     ),
