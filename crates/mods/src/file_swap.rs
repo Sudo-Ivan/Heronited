@@ -77,7 +77,7 @@ impl Drop for Swap {
             return;
         }
         let result = if self.had_original {
-            fs::rename(&self.backup, &self.file)
+            heronite_platform::fs::rename_replacing(&self.backup, &self.file)
         } else {
             remove_any(&self.file).and_then(|_| remove_any(&self.marker))
         };

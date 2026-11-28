@@ -322,7 +322,7 @@ pub fn apply_restore(env: &SavesEnv, plan: &RestorePlan, undo_root: &Path, app_n
 
     // 3. Into place.
     for (f, tmp, target) in &staged {
-        match fs::rename(tmp, target) {
+        match heronite_platform::fs::rename_replacing(tmp, target) {
             Ok(()) => outcome.written += 1,
             Err(e) => {
                 drop(fs::remove_file(tmp));
