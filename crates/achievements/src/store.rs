@@ -9,15 +9,23 @@ use std::path::PathBuf;
 use anyhow::Result;
 use chrono::{DateTime, Utc};
 use heronite_data::json_store;
-use heronite_data::paths::DataPaths;
+use heronite_data::paths::{encode_name, DataPaths};
 use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use crate::model::{GameAchievements, Source};
 
-/// A game's file: the app name with anything that is not safe in a file
-/// name replaced.
+/// A game's file. The name is percent-encoded ([`heronite_data::paths::encode_name`]),
+/// so two app names that differ only in characters unsafe in a file name —
+/// or only in non-ASCII letters — still land on different files.
 pub fn game_file(paths: &DataPaths, runner: &str, app_name: &str) -> PathBuf {
+    paths.achievements_dir().join(encode_name(runner)).join(format!("{}.json", encode_name(app_name)))
+}
+
+/// The file `game_file` wrote before the encoding became injective: unsafe
+/// bytes became `_`, so `a/b` and `a_b` shared one file. Read as a fallback
+/// and replaced by the encoded name on the next write.
+fn legacy_game_file(paths: &DataPaths, runner: &str, app_name: &str) -> PathBuf {
     let safe = |s: &str| -> String {
         s.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') { c } else { '_' }).collect()
     };
@@ -31,9 +39,16 @@ fn index_file(paths: &DataPaths) -> PathBuf {
 /// The copy of a game (empty when there is none or it cannot be read).
 pub fn read(paths: &DataPaths, runner: &str, app_name: &str) -> GameAchievements {
     let file = game_file(paths, runner, app_name);
-    if !file.exists() {
-        return GameAchievements::default();
-    }
+    let file = if file.exists() {
+        file
+    } else {
+        let legacy = legacy_game_file(paths, runner, app_name);
+        if legacy.exists() {
+            legacy
+        } else {
+            return GameAchievements::default();
+        }
+    };
     json_store::read(&file).unwrap_or_else(|e| {
         log::warn!("achievements of {runner}_{app_name}: {e:#}");
         GameAchievements::default()
@@ -47,6 +62,10 @@ pub fn write(paths: &DataPaths, runner: &str, app_name: &str, game: &GameAchieve
         std::fs::create_dir_all(dir)?;
     }
     json_store::write(&file, game)?;
+    let legacy = legacy_game_file(paths, runner, app_name);
+    if legacy != file {
+        let _ = std::fs::remove_file(legacy);
+    }
     let key = format!("{runner}_{app_name}");
     let summary = Summary::of(game, order);
     json_store::update_if_changed(&index_file(paths), |index: &mut Index| {
@@ -378,6 +397,31 @@ mod tests {
     fn file_names_are_safe() {
         let paths = DataPaths::at("/d");
         let f = game_file(&paths, "sideload", "a/b c:é");
-        assert_eq!(f, PathBuf::from("/d/local_library/achievements/sideload/a_b_c__.json"));
+        let name = f.file_name().unwrap().to_str().unwrap();
+        assert!(name.starts_with("a%2Fb%20c%3A"), "got {name}");
+        assert!(!name.contains('/'));
+    }
+
+    #[test]
+    fn similar_names_no_longer_share_a_file() {
+        let paths = DataPaths::at("/d");
+        assert_ne!(game_file(&paths, "sideload", "a/b"), game_file(&paths, "sideload", "a_b"));
+        assert_ne!(game_file(&paths, "sideload", "\u{30b2}\u{30fc}\u{30e0}a"), game_file(&paths, "sideload", "\u{30b2}\u{30fc}\u{30e0}b"));
+    }
+
+    #[test]
+    fn a_copy_in_the_legacy_file_is_read_and_then_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = DataPaths::at(dir.path());
+        let game = GameAchievements::default();
+        // Written under the lossy name an older version used.
+        let legacy = paths.achievements_dir().join("steam").join("my_game.json");
+        std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
+        std::fs::write(&legacy, serde_json::to_string(&game).unwrap()).unwrap();
+        assert!(game_file(&paths, "steam", "my game") != legacy);
+        assert!(read(&paths, "steam", "my game").sets.is_empty() && legacy.exists());
+        write(&paths, "steam", "my game", &game, &[Source::Steam]).unwrap();
+        assert!(!legacy.exists());
+        assert!(game_file(&paths, "steam", "my game").exists());
     }
 }

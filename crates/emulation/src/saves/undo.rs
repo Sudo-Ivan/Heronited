@@ -39,8 +39,15 @@ pub struct UndoRecord {
     pub entries: Vec<UndoEntry>,
 }
 
-/// `app_name` as a folder name.
+/// `app_name` as a folder name, percent-encoded so two names that differ only
+/// in unsafe characters do not share their undo copies.
 fn game_key(app_name: &str) -> String {
+    heronite_data::paths::encode_name(app_name)
+}
+
+/// The lossy folder name older versions used, where `a/b` and `a_b` mixed
+/// their undo copies.
+fn legacy_game_key(app_name: &str) -> String {
     let key: String = app_name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
     if key.is_empty() {
         "_".into()
@@ -63,6 +70,12 @@ pub fn snapshot(root: &Path, app_name: &str, game_name: &str, backup_id: &str, t
     match written {
         Ok(record) => {
             prune(&game_dir);
+            // A copy made before the injective naming is older than this
+            // restore, so it can never be the right undo anymore.
+            let legacy_dir = root.join(legacy_game_key(app_name));
+            if legacy_dir != game_dir {
+                let _ = fs::remove_dir_all(legacy_dir);
+            }
             Ok(record)
         }
         // Without `undo.json` a partial copy is never listed nor pruned.
@@ -118,7 +131,11 @@ fn prune(game_dir: &Path) {
 
 /// The newest undo copy of a game.
 pub fn latest(root: &Path, app_name: &str) -> Option<UndoRecord> {
-    let dir = copies(&root.join(game_key(app_name))).pop()?;
+    let mut dir = copies(&root.join(game_key(app_name))).pop();
+    if dir.is_none() {
+        dir = copies(&root.join(legacy_game_key(app_name))).pop();
+    }
+    let dir = dir?;
     let mut record: UndoRecord = serde_json::from_str(&fs::read_to_string(dir.join("undo.json")).ok()?).ok()?;
     record.dir = dir;
     Some(record)
@@ -165,6 +182,18 @@ pub fn discard(record: &UndoRecord) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn similar_names_get_separate_undo_copies() {
+        assert_ne!(game_key("a/b"), game_key("a_b"));
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("undo");
+        let rec1 = snapshot(&root, "a/b", "Game", "b1.zip", &[]).unwrap();
+        let rec2 = snapshot(&root, "a_b", "Game", "b1.zip", &[]).unwrap();
+        assert!(rec1.dir != rec2.dir);
+        assert!(latest(&root, "a/b").is_some());
+        assert!(latest(&root, "a_b").is_some());
+    }
 
     #[test]
     fn snapshot_and_undo() {
@@ -224,6 +253,8 @@ mod tests {
         }
         assert_eq!(copies(&d.path().join("g")).len(), KEEP);
         assert_eq!(game_key(""), "_");
-        assert_eq!(game_key("a b/c"), "a_b_c");
+        assert_eq!(game_key("plain-name_1"), "plain-name_1");
+        assert_eq!(game_key("a b/c"), "a%20b%2Fc");
+        assert_eq!(legacy_game_key("a b/c"), "a_b_c");
     }
 }

@@ -27,6 +27,35 @@ fn fnv32(s: &str) -> u32 {
     s.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193))
 }
 
+/// `s` as a file or folder name, percent-encoded: letters, digits, `-`, `_`
+/// and `.` pass through, every other byte of the UTF-8 becomes `%XX`. Unlike
+/// [`file_name_safe`] this is injective: two different names never land on
+/// the same file. Names made only of dots encode fully (`..` must not reach
+/// a filesystem), and anything over 120 bytes is shortened with the hash of
+/// the full name, so a long non-ASCII title still fits a file system.
+pub fn encode_name(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for &b in s.as_bytes() {
+        match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' | b'.' => out.push(b as char),
+            _ => {
+                out.push('%');
+                out.push_str(&format!("{b:02X}"));
+            }
+        }
+    }
+    if out.is_empty() {
+        return "_".into();
+    }
+    if out.bytes().all(|b| b == b'.') {
+        out = s.bytes().map(|b| format!("%{b:02X}")).collect();
+    }
+    if out.len() > 120 {
+        out = format!("{}-{:08x}", &out[..100], fnv32(s));
+    }
+    out
+}
+
 #[derive(Debug, Clone)]
 pub struct DataPaths {
     /// `~/.local/share/heronite` on Linux, `%APPDATA%\heronite\data` on Windows.
@@ -527,6 +556,22 @@ pub fn percent_decode(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn encode_name_never_collides() {
+        assert_eq!(encode_name("steam_620"), "steam_620");
+        assert_ne!(encode_name("a/b"), encode_name("a_b"));
+        assert_ne!(encode_name("a/b"), encode_name("a%2Fb"));
+        assert_eq!(encode_name("a/b"), "a%2Fb");
+        assert_eq!(encode_name(""), "_");
+        assert_eq!(encode_name(".."), "%2E%2E");
+        assert_eq!(encode_name("."), "%2E");
+        let long = "x".repeat(200);
+        assert!(encode_name(&long).len() <= 120);
+        let jp = "\u{30b2}\u{30fc}\u{30e0}";
+        assert!(encode_name(jp).contains('%'));
+        assert!(encode_name(&jp.repeat(30)).len() <= 120);
+    }
 
     #[test]
     fn localart_resolves_and_blocks_traversal() {
