@@ -77,19 +77,31 @@ fn sources(snapshot: &Path, parts: &[Part]) -> Result<(Vec<Source>, Manifest)> {
     if manifest.format > FORMAT {
         bail!(Error::TooNew);
     }
-    let files = manifest
-        .files
-        .iter()
-        .filter(|f| parts.contains(&f.part))
-        .map(|f| Source {
+    let mut files = Vec::new();
+    for f in manifest.files.iter().filter(|f| parts.contains(&f.part)) {
+        // The manifest comes from the backup itself: a `..` or absolute entry
+        // would write outside the data and config folders on restore.
+        if !safe_rel(&f.path) {
+            bail!(Error::Damaged(f.path.clone()));
+        }
+        files.push(Source {
             side: f.side,
             rel: f.path.clone(),
             path: snapshot.join(f.side.dir_name()).join(&f.path),
             sha256: f.sha256.clone(),
             size: f.size,
-        })
-        .collect();
+        });
+    }
     Ok((files, manifest))
+}
+
+/// Whether a manifest path is a relative path of clean components on every
+/// system: `/` and `\` both separate on Windows, so both are checked.
+fn safe_rel(path: &str) -> bool {
+    !path.is_empty()
+        && !path.starts_with('/')
+        && !path.starts_with('\\')
+        && path.split(['/', '\\']).all(|n| !n.is_empty() && n != "." && n != ".." && !n.contains('\0') && !n.contains(':'))
 }
 
 /// Every file is there with the content the manifest names.
@@ -400,6 +412,42 @@ mod tests {
         assert_eq!(fs::read_to_string(data.root.join("local_library/library.json")).unwrap(), "now");
         assert!(prepare(&data, &app, &made.path, &[Part::Collection], &folder).is_err());
         assert!(!app.config.join(PENDING_FILE).exists());
+    }
+
+    #[test]
+    fn a_manifest_path_that_escapes_is_refused() {
+        let _s = crate::tests::serial();
+        let d = tempfile::tempdir().unwrap();
+        let (data, app) = fixture(d.path());
+        let folder = d.path().join("backups");
+        fs::create_dir(&folder).unwrap();
+        let made = snapshot::create(&data, &app, &folder, &Part::ALL, Reason::Manual, Local::now()).unwrap();
+
+        // A crafted manifest entry: the payload sits where the traversal reads
+        // it, and hash and size match, so only the path check can stop it.
+        let payload = b"planted";
+        fs::write(made.path.join("evil.json"), payload).unwrap();
+        let mut manifest = Manifest::read(&made.path).unwrap();
+        manifest.files.push(crate::manifest::FileEntry {
+            side: Side::Data,
+            path: "../evil.json".into(),
+            size: payload.len() as u64,
+            mtime_ms: 0,
+            sha256: snapshot::hash_file(&made.path.join("evil.json")).unwrap(),
+            part: Part::Collection,
+        });
+        manifest.write(&made.path).unwrap();
+
+        let before = data.root.parent().unwrap().join("evil.json");
+        let err = restore(&data, &app, &made.path, &Part::ALL).unwrap_err();
+        assert_eq!(err.downcast_ref::<Error>(), Some(&Error::Damaged("../evil.json".into())));
+        assert!(!before.exists());
+        for bad in ["", "/x", "a/../b", "../a", "a//b", "./a", "a/./b", "C:/x", "c:x", "a\0b"] {
+            assert!(!safe_rel(bad), "{bad}");
+        }
+        for good in ["a", "a/b/c.json", ".hidden", "..x", "x.."] {
+            assert!(safe_rel(good), "{good}");
+        }
     }
 
     #[test]
