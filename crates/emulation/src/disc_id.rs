@@ -147,31 +147,37 @@ fn first_cue_file_re() -> &'static Regex {
 }
 
 /// `resolveImagePath`: `.cue`/`.m3u` point at the real image; follow them to
-/// the first data file.
+/// the first data file. Chains are followed iteratively with a depth cap: a
+/// `.cue` pair pointing at each other does not overflow the stack.
 pub fn resolve_image_path(rom: &Path) -> PathBuf {
-    let s = rom.to_string_lossy();
-    let ext = crate::pathutil::ext_lower(&s);
-    if ext != "cue" && ext != "m3u" {
-        return rom.to_path_buf();
+    const MAX_DEPTH: u32 = 8;
+    let mut current = rom.to_path_buf();
+    for _ in 0..MAX_DEPTH {
+        let s = current.to_string_lossy();
+        let ext = crate::pathutil::ext_lower(&s);
+        if ext != "cue" && ext != "m3u" {
+            return current;
+        }
+        let Ok(bytes) = std::fs::read(&current) else {
+            return current;
+        };
+        let text = String::from_utf8_lossy(&bytes);
+        let target = if ext == "cue" {
+            first_cue_file_re().captures(&text).map(|c| c[1].to_string())
+        } else {
+            text.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#')).map(str::to_string)
+        };
+        let Some(target) = target else {
+            return current;
+        };
+        let resolved = if is_absolute(&target) { target } else { join(&dirname(&s), &target) };
+        let next = PathBuf::from(&resolved);
+        if next == current {
+            return next;
+        }
+        current = next;
     }
-    let Ok(bytes) = std::fs::read(rom) else {
-        return rom.to_path_buf();
-    };
-    let text = String::from_utf8_lossy(&bytes);
-    let target = if ext == "cue" {
-        first_cue_file_re().captures(&text).map(|c| c[1].to_string())
-    } else {
-        text.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with('#')).map(str::to_string)
-    };
-    let Some(target) = target else {
-        return rom.to_path_buf();
-    };
-    let resolved = if is_absolute(&target) { target } else { join(&dirname(&s), &target) };
-    let next = PathBuf::from(&resolved);
-    if next == rom {
-        return next;
-    }
-    resolve_image_path(&next)
+    current
 }
 
 /// `serialFromSystemCnf`: `BOOT2 = cdrom0:\SLUS_209.46;1` -> `SLUS-20946`.

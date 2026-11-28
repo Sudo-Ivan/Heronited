@@ -182,7 +182,7 @@ fn extended(bytes: &[u8], first: u32) -> Result<Vec<u8>> {
 
 /// A BSON document, all of `bytes`.
 pub fn document(bytes: &[u8]) -> Result<Document> {
-    let mut r = Reader { b: bytes, at: 0 };
+    let mut r = Reader { b: bytes, at: 0, depth: 0 };
     let doc = r.document()?;
     Ok(doc)
 }
@@ -190,7 +190,12 @@ pub fn document(bytes: &[u8]) -> Result<Document> {
 struct Reader<'a> {
     b: &'a [u8],
     at: usize,
+    depth: u32,
 }
+
+/// Past what LiteDB ever nests in practice: embedded documents recurse, and a
+/// crafted file would overflow the stack without a cap.
+const MAX_DEPTH: u32 = 64;
 
 impl Reader<'_> {
     fn take(&mut self, n: usize) -> Result<&[u8]> {
@@ -253,8 +258,20 @@ impl Reader<'_> {
                 let bytes = self.take(len)?;
                 Bson::String(String::from_utf8_lossy(&bytes[..len - 1]).into_owned())
             }
-            0x03 => Bson::Document(self.document()?),
-            0x04 => Bson::Array(self.fields()?.into_iter().map(|(_, v)| v).collect()),
+            0x03 => {
+                self.depth += 1;
+                ensure!(self.depth <= MAX_DEPTH, "BSON nests too deep");
+                let doc = self.document()?;
+                self.depth -= 1;
+                Bson::Document(doc)
+            }
+            0x04 => {
+                self.depth += 1;
+                ensure!(self.depth <= MAX_DEPTH, "BSON nests too deep");
+                let fields = self.fields()?;
+                self.depth -= 1;
+                Bson::Array(fields.into_iter().map(|(_, v)| v).collect())
+            }
             0x05 => {
                 let len = self.len()?;
                 let subtype = self.byte()?;
@@ -496,6 +513,21 @@ mod tests {
         let mut want = docs.clone();
         want.sort_by_key(|d| d.int("n"));
         assert_eq!(read, want);
+    }
+
+    #[test]
+    fn nesting_is_capped() {
+        let mut deep = doc(&[]);
+        for _ in 0..10 {
+            deep = doc(&[("x", Bson::Document(deep))]);
+        }
+        assert!(document(&write::document(&deep)).is_ok());
+        let mut too_deep = doc(&[]);
+        for _ in 0..100 {
+            too_deep = doc(&[("x", Bson::Document(too_deep))]);
+        }
+        let err = document(&write::document(&too_deep)).unwrap_err().to_string();
+        assert!(err.contains("nests too deep"), "{err}");
     }
 
     #[test]

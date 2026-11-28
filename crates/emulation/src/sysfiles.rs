@@ -224,8 +224,14 @@ pub fn read_zip_entry(path: &Path, entry_name: &str) -> Option<Vec<u8>> {
             return match method {
                 0 => Some(data),
                 8 => {
+                    // A crafted state decompresses to unbounded memory without
+                    // a cap; a screenshot is a few MiB at most.
+                    const MAX_ENTRY: u64 = 32 * 1024 * 1024;
                     let mut out = Vec::new();
-                    flate2::read::DeflateDecoder::new(&data[..]).read_to_end(&mut out).ok()?;
+                    flate2::read::DeflateDecoder::new(&data[..]).take(MAX_ENTRY + 1).read_to_end(&mut out).ok()?;
+                    if out.len() as u64 > MAX_ENTRY {
+                        return None;
+                    }
                     Some(out)
                 }
                 _ => None,

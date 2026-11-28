@@ -120,8 +120,16 @@ pub fn by_name(name: &str) -> Option<Format> {
     })
 }
 
-/// Extracts `archive` into `dest`.
+/// Extracts `archive` into `dest`. An archive inside the archive (a zip in a
+/// tar.gz) is opened too, a few levels at most: a crafted chain would
+/// otherwise recurse without end.
 pub fn extract(archive: &Path, dest: &Path, format: Option<Format>, merge_single: bool, io: &Io) -> Result<(), String> {
+    extract_depth(archive, dest, format, merge_single, io, 0)
+}
+
+const MAX_NESTED: u32 = 4;
+
+fn extract_depth(archive: &Path, dest: &Path, format: Option<Format>, merge_single: bool, io: &Io, depth: u32) -> Result<(), String> {
     let format = format.unwrap_or_else(|| guess(archive));
     if !archive.is_file() {
         return Err(tr!("{path} does not exist", path = archive.display()));
@@ -131,7 +139,7 @@ pub fn extract(archive: &Path, dest: &Path, format: Option<Format>, merge_single
     fs::create_dir_all(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
     let result = (|| {
         unpack(archive, &tmp, format, io)?;
-        place(&tmp, dest, merge_single, io)
+        place(&tmp, dest, merge_single, io, depth)
     })();
     let _ = fs::remove_dir_all(&tmp);
     result
@@ -142,7 +150,7 @@ fn nanos() -> u32 {
 }
 
 /// Moves what was extracted into `tmp` to `dest`.
-fn place(tmp: &Path, dest: &Path, merge_single: bool, io: &Io) -> Result<(), String> {
+fn place(tmp: &Path, dest: &Path, merge_single: bool, io: &Io, depth: u32) -> Result<(), String> {
     let entries: Vec<PathBuf> = fs::read_dir(tmp).map_err(|e| e.to_string())?.flatten().map(|e| e.path()).collect();
     let root = match entries.as_slice() {
         [only] if merge_single => only.clone(),
@@ -155,7 +163,10 @@ fn place(tmp: &Path, dest: &Path, merge_single: bool, io: &Io) -> Result<(), Str
             f => Some(f),
         });
         if let Some(f) = inner.filter(|f| !matches!(f, Format::Exe | Format::AppImage)) {
-            return extract(&root, dest, Some(f), merge_single, io);
+            if depth + 1 >= MAX_NESTED {
+                return Err(tr!("{path} is an archive inside too many archives", path = root.display()));
+            }
+            return extract_depth(&root, dest, Some(f), merge_single, io, depth + 1);
         }
         let target = dest.join(root.file_name().unwrap_or_default());
         if target.is_dir() {
