@@ -160,6 +160,7 @@ fn url_of(port: u16) -> String {
 fn unreachable_port_fails_fast() {
     setup();
     let _guard = guard();
+    set_timeouts(Duration::from_secs(1), Duration::from_secs(1));
     let port = free_port(); // nothing listens here
     let t = http_target(&url_of(port));
     let (_d, file) = file_of(b"x");
@@ -170,7 +171,10 @@ fn unreachable_port_fails_fast() {
     };
     let err = http::upload(&t, h, &file, "shot.png", 1, &ShareContext::default(), &mut noop()).unwrap_err();
     assert!(matches!(err, ShareError::Network(_)), "{err}");
-    assert!(start.elapsed() < Duration::from_secs(3), "took {:?}", start.elapsed());
+    // Linux refuses a dead localhost port at once. Windows can drop the SYN
+    // of a just-closed port instead, so each retried attempt waits out the
+    // connect timeout: three seconds of attempts plus the backoffs.
+    assert!(start.elapsed() < Duration::from_secs(8), "took {:?}", start.elapsed());
 }
 
 #[test]
