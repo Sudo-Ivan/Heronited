@@ -27,5 +27,6 @@
   "nile finished, but the game was not installed": "nile ist fertig, aber das Spiel wurde nicht installiert",
   "nile gave an unexpected answer when checking for updates": "nile gab bei der Suche nach Updates eine unerwartete Antwort",
   "nile was not found": "nile wurde nicht gefunden",
-  "That folder does not look like this game's install (fuel.json is missing)": "Dieser Ordner sieht nicht nach der Installation dieses Spiels aus (fuel.json fehlt)"
+  "That folder does not look like this game's install (fuel.json is missing)": "Dieser Ordner sieht nicht nach der Installation dieses Spiels aus (fuel.json fehlt)",
+  "The game is not in the installed list anymore": "Das Spiel ist nicht mehr in der Liste der installierten Spiele"
 }

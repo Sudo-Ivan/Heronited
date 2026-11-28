@@ -142,6 +142,7 @@
   "install_or_extract only works with Wine scripts": "install_or_extract solo funciona con scripts de Wine",
   "{directive} needs a path": "{directive} necesita una ruta",
   "{file} is not the expected file (its checksum differs)": "{file} no es el archivo esperado (su checksum es distinto)",
+  "{path} is an archive inside too many archives": "{path} es un archivo dentro de demasiados archivos anidados",
   "{program} exited with code {code}": "{program} terminó con el código {code}",
   "{program} is needed to extract the game's files; install it with your package manager": "Se necesita {program} para extraer los archivos del juego; instálalo con tu gestor de paquetes",
   "{program} is needed to play this game; install it with your package manager": "Se necesita {program} para jugar a este juego; instálalo con tu gestor de paquetes",
