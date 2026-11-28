@@ -287,14 +287,15 @@ impl CollectionView {
         let paths = self.data_paths.clone();
         cx.spawn(async move |this, cx| {
             let res = cx.background_spawn(async move { write(&paths) }).await;
-            if let Err(err) = res {
-                this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
+                if let Err(err) = res {
                     this.show_toast(tr!("Could not save the journal: {err}", err = format!("{err:#}")), true, cx);
-                    // What is on disk wins.
-                    this.load_journal(cx);
-                })
-                .ok();
-            }
+                }
+                // What is on disk wins; a read that raced the write is dropped
+                // by this new generation.
+                this.load_journal(cx);
+            })
+            .ok();
         })
         .detach();
         cx.notify();

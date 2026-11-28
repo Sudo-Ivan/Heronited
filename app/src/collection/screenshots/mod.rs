@@ -107,7 +107,8 @@ pub(super) struct Shots {
     pub controls_visible: bool,
     pub controls_task: Option<Task<()>>,
     pub drag: Option<Drag>,
-    pub confirm: Option<usize>,
+    /// File the delete confirmation is about (indices move as captures land).
+    pub confirm: Option<PathBuf>,
     pub deleting: bool,
     pub error: Option<SharedString>,
     pub full: Option<Full>,
@@ -308,7 +309,7 @@ impl Shots {
                     }
                     "confirm" | "delete" => {
                         self.view = Some(0);
-                        self.confirm = Some(0);
+                        self.confirm = Some(self.items[0].path.clone());
                         self.debug_delete = d == "delete";
                     }
                     _ => {}
@@ -341,6 +342,9 @@ impl Shots {
             }
             if let Some(full) = self.full.as_mut().filter(|f| f.path == *from) {
                 full.path = to.clone();
+            }
+            if self.confirm.as_ref().is_some_and(|p| p == from) {
+                self.confirm = Some(to.clone());
             }
         }
         changed

@@ -351,7 +351,8 @@ impl CollectionView {
                     .on_click(cx.listener(move |this, _, window, cx| this.shots_open_view(idx, window, cx))),
             );
         }
-        if n > visible {
+        let remaining = n.saturating_sub(visible + 1);
+        if remaining > 0 {
             let idx = day.shots[visible];
             if let Some(path) = self.shots.items.get(idx).map(|s| s.path.clone()) {
                 let src = self.shots.thumb(&path);
@@ -371,7 +372,7 @@ impl CollectionView {
                                 .text_color(white())
                                 .font_weight(theme::W_BOLD)
                                 .text_size(px(if small { 14. } else { 16. }))
-                                .child(format!("+{}", n - visible)),
+                                .child(format!("+{remaining}")),
                         )
                         .on_click(cx.listener(move |this, _, window, cx| this.shots_open_view(idx, window, cx))),
                 );

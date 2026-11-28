@@ -74,6 +74,8 @@ pub(super) struct Facts {
     /// Stars by game key; `None` until `ratings.json` was read.
     ratings: Option<HashMap<String, u8>>,
     ratings_loading: bool,
+    /// Bumped per click, so an older write knows a newer one exists.
+    rating_generation: u64,
     /// Star under the pointer (preview of a new rating).
     pub rating_hover: Option<u8>,
     /// The "Age rating" row is pointed at: its hide button shows.
@@ -283,16 +285,31 @@ impl CollectionView {
         if self.ui.sort == heronite_data::SortMode::Rating {
             self.refresh_groups();
         }
+        self.facts.rating_generation += 1;
+        let generation = self.facts.rating_generation;
+        self.write_ratings(Arc::new(keys), generation, cx);
+        cx.notify();
+    }
+
+    /// Writes `keys` as they are in memory now; an older write that finishes
+    /// after a newer click writes their newer values again.
+    fn write_ratings(&mut self, keys: Arc<Vec<String>>, generation: u64, cx: &mut Context<Self>) {
+        let writes: Vec<(String, Option<u8>)> = keys.iter().map(|k| (k.clone(), self.facts.rating(k))).collect();
         let paths = self.data_paths.clone();
         cx.spawn(async move |this, cx| {
-            let res = cx.background_spawn(async move { keys.iter().try_for_each(|k| ratings::set_rating(&paths, k, stars)) }).await;
-            if let Err(err) = res {
-                this.update(cx, |this, cx| this.show_toast(tr!("Could not save the rating: {err}", err = format!("{err:#}")), true, cx))
-                    .ok();
-            }
+            let res =
+                cx.background_spawn(async move { writes.iter().try_for_each(|(k, stars)| ratings::set_rating(&paths, k, *stars)) }).await;
+            this.update(cx, |this, cx| {
+                if let Err(err) = res {
+                    this.show_toast(tr!("Could not save the rating: {err}", err = format!("{err:#}")), true, cx);
+                } else if this.facts.rating_generation != generation {
+                    let generation = this.facts.rating_generation;
+                    this.write_ratings(keys, generation, cx);
+                }
+            })
+            .ok();
         })
         .detach();
-        cx.notify();
     }
 
     /// Days of play and screenshots of `key`, newest first (cached until the
@@ -302,10 +319,12 @@ impl CollectionView {
         let game = lib.get(key)?;
         let sessions: &[LocalGameSession] = game.sessions.as_deref().map(Vec::as_slice).unwrap_or(&[]);
         let shots = if self.shots.game.as_ref() == Some(key) { self.shots.items.as_slice() } else { &[] };
+        let latest = sessions.iter().max_by(|a, b| a.started_at.cmp(&b.started_at));
         let sig = format!(
-            "{key}:{}:{}:{}:{}",
+            "{key}:{}:{}:{}:{}:{}",
             sessions.len(),
-            sessions.first().map(|s| s.started_at.as_str()).unwrap_or(""),
+            latest.map(|s| s.started_at.as_str()).unwrap_or(""),
+            latest.map(|s| s.ended_at.as_str()).unwrap_or(""),
             self.shots.epoch,
             shots.len()
         );

@@ -630,6 +630,7 @@ impl CollectionView {
                         p.playable = Some(playable.clone());
                         // Paused meanwhile: it waits for play with its playlists.
                         if p.state == PlayState::Loading {
+                            let sound = p.sound;
                             this.media_stream(playable, at, sound, generation, cx);
                         }
                     }

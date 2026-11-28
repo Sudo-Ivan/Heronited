@@ -161,17 +161,16 @@ impl CollectionView {
     }
 
     pub(super) fn shots_delete(&mut self, cx: &mut Context<Self>) {
-        let Some(i) = self.shots.confirm.take() else { return };
-        let Some(item) = self.shots.items.get(i).cloned() else { return };
+        let Some(path) = self.shots.confirm.take() else { return };
         self.shots.deleting = true;
         let root = std::path::PathBuf::from(&self.shots.folder);
         let cache = self.shots.cache.clone();
         cx.notify();
         cx.spawn(async move |this, cx| {
-            let path = item.path.clone();
+            let delete = path.clone();
             let res = cx
                 .background_spawn(async move {
-                    let r = heronite_media::trash_screenshot_in(Some(&root), &path);
+                    let r = heronite_media::trash_screenshot_in(Some(&root), &delete);
                     if r.is_ok() {
                         if let Some(c) = cache {
                             c.maintain();
@@ -184,7 +183,8 @@ impl CollectionView {
                 this.shots.deleting = false;
                 match res {
                     Ok(_) => {
-                        this.shots.items.retain(|s| s.path != item.path);
+                        let pos = this.shots.items.iter().position(|s| s.path == path);
+                        this.shots.items.retain(|s| s.path != path);
                         this.shots.reset_transform();
                         this.shots.fit = false;
                         this.shots.discard_full();
@@ -192,7 +192,7 @@ impl CollectionView {
                         if n == 0 {
                             this.shots.view = None;
                             this.shots.gallery = false;
-                        } else {
+                        } else if let Some(i) = pos {
                             this.shots.view = Some(i.min(n - 1));
                         }
                         this.shots.error = None;
@@ -347,8 +347,8 @@ impl CollectionView {
         if let Some(err) = self.shots.error.clone() {
             overlay = overlay.child(Self::viewer_error(err));
         }
-        if let Some(ci) = self.shots.confirm {
-            let name = self.shots.items.get(ci).map(|s| s.name.clone()).unwrap_or_default();
+        if let Some(path) = &self.shots.confirm {
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             overlay = overlay.child(Self::delete_confirm(&name, cx));
         }
         Some(deferred(overlay).with_priority(60).into_any_element())
@@ -451,8 +451,10 @@ impl CollectionView {
                     b = b.opacity(0.55);
                 } else {
                     b = b.cursor_pointer().hover(|s| s.bg(theme::rgb_a(190, 45, 45, 0.9))).on_click(cx.listener(move |this, _, _, cx| {
-                        this.shots.confirm = Some(i);
-                        cx.notify();
+                        if let Some(item) = this.shots.items.get(i) {
+                            this.shots.confirm = Some(item.path.clone());
+                            cx.notify();
+                        }
                     }));
                 }
                 b

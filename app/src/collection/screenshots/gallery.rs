@@ -21,7 +21,7 @@ impl CollectionView {
         }
         let has_more = n > PREVIEW_SLOTS;
         let visible = if has_more { PREVIEW_SLOTS - 1 } else { n };
-        let remaining = n - visible;
+        let remaining = n.saturating_sub(visible + 1);
         let mut row = div().flex().justify_start().gap(px(8.)).h(px(89.6)).overflow_hidden();
         for i in 0..visible {
             let path = self.shots.items[i].path.clone();
