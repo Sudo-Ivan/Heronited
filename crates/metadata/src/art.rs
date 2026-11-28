@@ -49,7 +49,12 @@ fn display_url(paths: &DataPaths, file: &Path) -> String {
 }
 
 fn is_managed(paths: &DataPaths, file: &Path) -> bool {
-    file.starts_with(paths.art_dir())
+    // A lexical starts_with is not enough: `..` in a hand-written or synced
+    // URL resolves outside the art folder but still starts with it.
+    match (fs::canonicalize(file), fs::canonicalize(paths.art_dir())) {
+        (Ok(file), Ok(root)) => file.starts_with(root),
+        _ => file.starts_with(paths.art_dir()) && !file.components().any(|c| matches!(c, std::path::Component::ParentDir)),
+    }
 }
 
 fn remove_managed(paths: &DataPaths, url: Option<&str>) {
@@ -261,6 +266,25 @@ mod tests {
         let mut v = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
         v.extend(std::iter::repeat_n(7u8, 64));
         v
+    }
+
+    #[test]
+    fn a_file_url_with_dotdot_is_never_deleted() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = DataPaths::at(dir.path().join("cfg"));
+        fs::create_dir_all(paths.art_dir()).unwrap();
+        // A victim next to the data folder; the crafted URL starts with the
+        // art folder lexically but resolves outside it.
+        let victim = dir.path().join("victim.png");
+        fs::write(&victim, b"precious").unwrap();
+        let escape = format!("file://{}/../../victim.png", paths.art_dir().display());
+        remove_managed(&paths, Some(&escape));
+        assert!(victim.exists());
+        // The same through a file inside the art folder that really is managed.
+        let own = paths.art_dir().join("own.png");
+        fs::write(&own, b"art").unwrap();
+        remove_managed(&paths, Some(&format!("file://{}", own.display())));
+        assert!(!own.exists());
     }
 
     #[test]

@@ -362,7 +362,8 @@ impl DataPaths {
         let rest = rest.split(['?', '#']).next().unwrap_or(rest);
         let (kind, rel) = rest.split_once('/')?;
         let rel = percent_decode(rel);
-        if rel.split('/').any(|seg| seg == "..") || rel.starts_with('/') {
+        // `\` is a separator on Windows, so `..%5C` is traversal there too.
+        if rel.contains('\\') || rel.split('/').any(|seg| seg == ".." || seg.is_empty()) || rel.starts_with('/') {
             return None;
         }
         let base = match kind {
@@ -539,6 +540,8 @@ mod tests {
             PathBuf::from("/cfg/local_library/heroes/My Game.jpg")
         );
         assert!(p.resolve_localart("localart://art/../../etc/passwd", None).is_none());
+        assert!(p.resolve_localart("localart://art/..%5C..%5Cetc/passwd", None).is_none());
+        assert!(p.resolve_localart("localart://art//x.png", None).is_none());
         assert!(p.resolve_localart("localart://screenshots/a.png", None).is_none());
     }
 
