@@ -360,19 +360,26 @@ impl ShareService {
         let paths = self.paths.clone();
         cx.spawn(async move |_, cx| {
             loop {
-                let work = queue.lock().unwrap().pop_front();
-                let Some(work) = work else { break };
+                let work = {
+                    let mut q = queue.lock().unwrap();
+                    match q.pop_front() {
+                        Some(work) => work,
+                        None => {
+                            // Clear the busy flag while the queue lock is still
+                            // held: a batch pushed after this point always finds
+                            // it false and starts a new worker, so nothing can
+                            // be stranded between the last pop and the clear.
+                            busy.store(false, Ordering::SeqCst);
+                            return;
+                        }
+                    }
+                };
                 let paths = paths.clone();
                 cx.background_executor()
                     .spawn(async move {
                         run_batch(paths, work);
                     })
                     .await;
-            }
-            busy.store(false, Ordering::SeqCst);
-            // A batch that arrived while the loop wound down starts a new worker.
-            if !queue.lock().unwrap().is_empty() {
-                // The next share_files call starts it; nothing to do here.
             }
         })
         .detach();

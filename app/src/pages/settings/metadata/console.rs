@@ -55,8 +55,11 @@ pub(in crate::pages::settings) fn console_rows(d: &SettingsPage, _cx: &App) -> V
                 rows.push(row.desc(o.option.help.as_deref().map(tr).unwrap_or_default().to_string()).child_of(parent.clone()));
             }
             if r.reorderable && movable > 1 {
+                // The place counts every visible source of the kind, the same
+                // space `move_source` applies: built-ins that cannot be moved
+                // themselves still take positions a source can move past.
                 rows.push(
-                    Row::number(format!("place:{id}"), tr!("Place in the list"), place as i64 + 1, 1, movable as i64, 1, "")
+                    Row::number(format!("place:{id}"), tr!("Place in the list"), place as i64 + 1, 1, sources.len() as i64, 1, "")
                         .compact()
                         .child_of(parent.clone()),
                 );
