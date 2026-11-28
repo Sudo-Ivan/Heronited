@@ -168,7 +168,7 @@ A controller-first layout for the couch or a TV. Turn it on from the ☰ menu, t
 ## Make it yours
 
 - **Appearance:** dark or light, accent colour, fonts, density, and a background picture.
-- **Language:** English, Portuguese (Brazil), Spanish, German, and French.
+- **Language:** English, Portuguese (Brazil), Spanish, German, French, and Chinese (Simplified).
 - **Saves and backups:** save backups to a saves server (saves.quad4.io by default, or your own) after each session and, if you choose, every 15 minutes to 2 hours while you play. Files are hashed and verified, limits are the server's, and a secure key is your account. Scheduled Collection backups too.
 - **Sync:** status, ratings, notes, and play time stay the same across your PCs or both sides of a dual boot, through a shared folder or a cloud account ([rclone](https://rclone.org/)), which can also keep your backups, saves, and screenshots.
 - **Storage:** see what your games take on each disk and clean up leftovers.
