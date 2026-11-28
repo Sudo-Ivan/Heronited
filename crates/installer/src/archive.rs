@@ -139,6 +139,7 @@ fn extract_depth(archive: &Path, dest: &Path, format: Option<Format>, merge_sing
     fs::create_dir_all(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
     let result = (|| {
         unpack(archive, &tmp, format, io)?;
+        check_contained(&tmp)?;
         place(&tmp, dest, merge_single, io, depth)
     })();
     let _ = fs::remove_dir_all(&tmp);
@@ -175,6 +176,55 @@ fn place(tmp: &Path, dest: &Path, merge_single: bool, io: &Io, depth: u32) -> Re
         return fs::rename(&root, &target).map_err(|e| format!("{}: {e}", target.display()));
     }
     move_contents(&root, dest)
+}
+
+/// No entry of the extracted tree may link out of it. A crafted archive can
+/// carry a symlink the extractor writes further files through, and a link
+/// that escapes into the final folder is a trap for everything that walks it
+/// later. Links inside the tree (a mod pointing at its sibling folder) are
+/// fine and stay consistent when the tree is moved into place.
+fn check_contained(root: &Path) -> Result<(), String> {
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        for entry in fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten() {
+            let path = entry.path();
+            let meta = fs::symlink_metadata(&path).map_err(|e| e.to_string())?;
+            if meta.file_type().is_symlink() {
+                let target = fs::read_link(&path).map_err(|e| e.to_string())?;
+                let rel = dir.strip_prefix(root).unwrap_or(Path::new(""));
+                if link_escapes(rel, &target) {
+                    return Err(tr!("{path} links out of the archive it is extracted into", path = path.display()));
+                }
+            } else if meta.is_dir() {
+                stack.push(path);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Whether a link at `rel_dir` (its folder, relative to the tree root) with
+/// `target` resolves outside the root, counted lexically: once the depth
+/// drops below zero no later component can bring the path back in.
+fn link_escapes(rel_dir: &Path, target: &Path) -> bool {
+    if target.is_absolute() {
+        return true;
+    }
+    let mut depth = rel_dir.components().count() as i64;
+    for c in target.components() {
+        match c {
+            std::path::Component::ParentDir => {
+                depth -= 1;
+                if depth < 0 {
+                    return true;
+                }
+            }
+            std::path::Component::Normal(_) => depth += 1,
+            std::path::Component::CurDir => {}
+            _ => return true,
+        }
+    }
+    false
 }
 
 fn tool(names: &[&str]) -> Result<String, String> {
@@ -290,6 +340,51 @@ mod tests {
     #[cfg(unix)]
     fn io() -> (Box<dyn Fn() -> bool>, Box<dyn Fn(&str)>) {
         (Box::new(|| false), Box::new(|_| {}))
+    }
+
+    #[test]
+    fn link_escapes_counts_lexically() {
+        assert!(!link_escapes(Path::new(""), Path::new("sibling")));
+        assert!(link_escapes(Path::new(""), Path::new("../out")));
+        assert!(!link_escapes(Path::new("a/b"), Path::new("../../x")));
+        assert!(link_escapes(Path::new("a/b"), Path::new("../../../x")));
+        assert!(!link_escapes(Path::new("a"), Path::new("c/../../x")));
+        assert!(link_escapes(Path::new("a"), Path::new("c/../../../x")));
+        assert!(link_escapes(Path::new(""), Path::new("/etc/passwd")));
+        assert!(!link_escapes(Path::new(""), Path::new("./x")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_archive_with_an_escaping_link_is_refused() {
+        use std::os::unix::fs::symlink;
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        let tree = d.join("tree");
+        fs::create_dir_all(&tree).unwrap();
+        fs::write(tree.join("game.x86_64"), "elf").unwrap();
+        symlink("../../outside", tree.join("evil")).unwrap();
+        assert!(Command::new("tar").arg("-cf").arg(d.join("evil.tar")).arg("-C").arg(&tree).arg(".").status().unwrap().success());
+        let (cancel, log) = io();
+        let err = extract(&d.join("evil.tar"), &d.join("out"), None, true, &Io { cancel: &*cancel, log: &*log }).unwrap_err();
+        assert!(err.contains("links out"), "got {err}");
+        assert!(!d.join("out/evil").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_archive_with_an_inside_link_is_fine() {
+        use std::os::unix::fs::symlink;
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        let tree = d.join("tree2");
+        fs::create_dir_all(tree.join("lib")).unwrap();
+        fs::write(tree.join("lib/libx.so"), "so").unwrap();
+        symlink("lib/libx.so", tree.join("libx.so")).unwrap();
+        assert!(Command::new("tar").arg("-cf").arg(d.join("ok.tar")).arg("-C").arg(&tree).arg(".").status().unwrap().success());
+        let (cancel, log) = io();
+        extract(&d.join("ok.tar"), &d.join("out2"), None, true, &Io { cancel: &*cancel, log: &*log }).unwrap();
+        assert!(d.join("out2/libx.so").exists() || fs::symlink_metadata(d.join("out2/libx.so")).is_ok());
     }
 
     #[test]

@@ -143,6 +143,7 @@
   "{directive} needs a path": "{directive} benötigt einen Pfad",
   "{file} is not the expected file (its checksum differs)": "{file} ist nicht die erwartete Datei (die Prüfsumme weicht ab)",
   "{path} is an archive inside too many archives": "{path} ist ein Archiv innerhalb zu vieler weiterer Archive",
+  "{path} links out of the archive it is extracted into": "{path} verweist aus dem Ordner heraus, in den das Archiv entpackt wird",
   "{program} exited with code {code}": "{program} wurde mit Code {code} beendet",
   "{program} is needed to extract the game's files; install it with your package manager": "{program} wird zum Entpacken der Spieldateien benötigt; installiere es mit deiner Paketverwaltung",
   "{program} is needed to play this game; install it with your package manager": "{program} wird benötigt, um dieses Spiel zu spielen; installiere es mit deiner Paketverwaltung",

@@ -39,8 +39,8 @@ pub struct Message {
     pub stop: Option<LaunchRequest>,
     /// Capture the running game (`heronite://screenshot`).
     pub screenshot: bool,
-    /// Files to upload to a sharing target (`--share`): absolute or relative
-    /// paths as given, JSON-escaped in the line.
+    /// Files to upload to a sharing target (`--share`): canonical paths (the
+    /// command line canonicalizes them before forwarding), JSON-escaped.
     pub share_files: Vec<String>,
     /// `--share-to`: the target id or name.
     pub share_to: Option<String>,
