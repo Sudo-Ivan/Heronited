@@ -297,12 +297,15 @@ impl Launcher {
             on_adopt(&AdoptedGame { app_name: app_name.clone(), runner: entry.runner.clone(), title: entry.title.clone() });
             log::info!("{} is still running: following it again", entry.title);
             shared.send(LaunchEvent::Running { app_name: app_name.clone(), pid: control.pid.load(Ordering::SeqCst) });
-            let shared = shared.clone();
+            let thread_shared = shared.clone();
             let spawned =
-                std::thread::Builder::new().name(format!("adopted-{app_name}")).spawn(move || run_adopted(shared, entry, control));
+                std::thread::Builder::new().name(format!("adopted-{app_name}")).spawn(move || run_adopted(thread_shared, entry, control));
             match spawned {
                 Ok(_) => adopted += 1,
-                Err(e) => log::error!("following {app_name} again: {e}"),
+                Err(e) => {
+                    shared.sessions.lock().unwrap().remove(&app_name);
+                    log::error!("following {app_name} again: {e}");
+                }
             }
         }
         put_back_gpu(&gpu_exes);

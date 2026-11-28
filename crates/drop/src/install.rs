@@ -241,6 +241,25 @@ fn folder_name(title: &str) -> String {
     }
 }
 
+fn writes_file(file_list: &HashMap<String, String>, filename: &str, version_id: &str) -> bool {
+    file_list.get(filename).is_some_and(|v| v == version_id)
+}
+
+fn written_lengths(manifest: &ManifestDetails) -> HashMap<String, u64> {
+    let mut lengths: HashMap<String, u64> = HashMap::new();
+    for (version_id, man) in &manifest.manifests {
+        for chunk in man.chunks.values() {
+            for file in &chunk.files {
+                if writes_file(&manifest.file_list, &file.filename, version_id) {
+                    let end = file.start + file.length;
+                    lengths.entry(file.filename.clone()).and_modify(|v| *v = (*v).max(end)).or_insert(end);
+                }
+            }
+        }
+    }
+    lengths
+}
+
 fn download_files(
     _paths: &DataPaths,
     client: &Client,
@@ -253,15 +272,7 @@ fn download_files(
     cancel: &mut impl FnMut() -> bool,
 ) -> Result<(), String> {
     clean_removed_files(folder, &manifest.file_list)?;
-    let mut lengths: HashMap<String, u64> = HashMap::new();
-    for man in manifest.manifests.values() {
-        for chunk in man.chunks.values() {
-            for file in &chunk.files {
-                let end = file.start + file.length;
-                lengths.entry(file.filename.clone()).and_modify(|v| *v = (*v).max(end)).or_insert(end);
-            }
-        }
-    }
+    let lengths = written_lengths(manifest);
     let total = manifest.download_size.max(1);
     let mut done = 0u64;
     progress(0, total);
@@ -294,11 +305,9 @@ fn download_files(
     // other parts. Once every chunk succeeded, a rewritten file's final size is
     // the end of its last segment; this also removes the tail of a shrunk update.
     for (name, len) in lengths {
-        if manifest.file_list.contains_key(&name) {
-            let path = safe_path(folder, &name)?;
-            if path.exists() {
-                OpenOptions::new().write(true).open(&path).map_err(|e| e.to_string())?.set_len(len).map_err(|e| e.to_string())?;
-            }
+        let path = safe_path(folder, &name)?;
+        if path.exists() {
+            OpenOptions::new().write(true).open(&path).map_err(|e| e.to_string())?.set_len(len).map_err(|e| e.to_string())?;
         }
     }
     Ok(())
@@ -355,7 +364,7 @@ fn download_chunk_once(
         if cancel() {
             return Err(tr!("Canceled").into());
         }
-        let should_write = file_list.get(&file.filename).is_some_and(|v| v == version_id);
+        let should_write = writes_file(file_list, &file.filename, version_id);
         let path = safe_path(folder, &file.filename)?;
         let mut handle = if should_write {
             if let Some(parent) = path.parent() {
@@ -544,6 +553,41 @@ mod tests {
         assert_eq!(choose_version(&[win.clone(), lin.clone()]).unwrap().platform, "Linux");
         assert_eq!(choose_version(&[win]).unwrap().platform, "Windows");
     }
+
+    #[test]
+    fn final_lengths_follow_the_version_that_writes_the_file() {
+        let entry = |filename: &str, length: u64| FileEntry { filename: filename.into(), start: 0, length, permissions: 0 };
+        let chunk = |files| ChunkData { files, checksum: String::new(), iv: [0; 16] };
+        let manifest = ManifestDetails {
+            file_list: HashMap::from([("game.bin".to_string(), "v2".to_string())]),
+            manifests: HashMap::from([
+                (
+                    "v1".to_string(),
+                    crate::client::Manifest {
+                        version: "v1".into(),
+                        chunks: HashMap::from([("old".to_string(), chunk(vec![entry("game.bin", 12)]))]),
+                        size: 0,
+                        key: [0; 16],
+                    },
+                ),
+                (
+                    "v2".to_string(),
+                    crate::client::Manifest {
+                        version: "v2".into(),
+                        chunks: HashMap::from([("new".to_string(), chunk(vec![entry("game.bin", 5), entry("skipped.bin", 99)]))]),
+                        size: 0,
+                        key: [0; 16],
+                    },
+                ),
+            ]),
+            install_size: 0,
+            download_size: 0,
+        };
+        let lengths = written_lengths(&manifest);
+        assert_eq!(lengths.get("game.bin"), Some(&5));
+        assert!(!lengths.contains_key("skipped.bin"));
+    }
+
     #[test]
     fn decrypts_checks_and_writes_only_wanted_files() {
         use std::io::{Read, Write};

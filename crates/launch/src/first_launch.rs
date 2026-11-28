@@ -22,7 +22,9 @@
 
 use heronite_i18n::tr;
 use std::cell::Cell;
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use crate::env::join;
@@ -34,6 +36,13 @@ use crate::wine_tools::{wine_command_for, winetricks_install_command, winetricks
 /// How long one installer may take (Heroic does not limit it).
 const INSTALLER_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 const REG_TIMEOUT: Duration = Duration::from_secs(2 * 60);
+
+/// Per-path serialization inside this process, as in `json_store` (whose lock
+/// is private and whose object-shaped update helpers do not fit this JSON array).
+fn installed_games_lock(file: &Path) -> Arc<Mutex<()>> {
+    static LOCKS: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> = OnceLock::new();
+    LOCKS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner()).entry(file.to_path_buf()).or_default().clone()
+}
 
 /// The program a game asks to run before it starts (`manifest.prerequisites`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,6 +92,8 @@ pub fn is_recorded(prefix: &str, app_name: &str) -> bool {
 pub fn record_game(prefix: &str, app_name: &str) -> std::io::Result<bool> {
     let dir = Path::new(prefix);
     let file = dir.join("installed_games");
+    let lock = installed_games_lock(&file);
+    let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
     let mut games: Vec<String> = if file.exists() {
         // A damaged file starts over rather than breaking the launch.
         serde_json::from_str(&std::fs::read_to_string(&file)?).unwrap_or_default()
@@ -103,6 +114,8 @@ pub fn record_game(prefix: &str, app_name: &str) -> std::io::Result<bool> {
 /// install or update runs its first-launch setup again).
 pub fn unrecord_game(prefix: &str, app_name: &str) -> std::io::Result<()> {
     let file = Path::new(prefix).join("installed_games");
+    let lock = installed_games_lock(&file);
+    let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
     let mut games = recorded_games(prefix);
     let had = games.len();
     games.retain(|g| g != app_name);
@@ -440,7 +453,7 @@ mod tests {
     use crate::probe::FakeProbe;
     use crate::settings::WineVersion;
     use heronite_data::DataPaths;
-    use std::sync::Mutex;
+    use std::sync::{Arc, Mutex};
 
     struct FakeEpic {
         prereq: Result<Option<Prerequisite>, String>,
@@ -561,6 +574,37 @@ mod tests {
         std::fs::write(&file, "not json").unwrap();
         assert!(record_game(&prefix, "z").unwrap());
         assert_eq!(std::fs::read_to_string(&file).unwrap(), r#"["z"]"#);
+    }
+
+    #[test]
+    fn concurrent_records_in_one_prefix_all_survive() {
+        let dir = tempfile::tempdir().unwrap();
+        let prefix = dir.path().to_string_lossy().into_owned();
+        let threads = 8;
+        let per_thread = 15;
+        let barrier = Arc::new(std::sync::Barrier::new(threads));
+        let handles: Vec<_> = (0..threads)
+            .map(|t| {
+                let prefix = prefix.clone();
+                let barrier = barrier.clone();
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    for n in 0..per_thread {
+                        assert!(record_game(&prefix, &format!("game-{t}-{n}")).unwrap());
+                    }
+                })
+            })
+            .collect();
+        for handle in handles {
+            handle.join().unwrap();
+        }
+        let games = recorded_games(&prefix);
+        assert_eq!(games.len(), threads * per_thread);
+        for t in 0..threads {
+            for n in 0..per_thread {
+                assert!(games.iter().any(|g| g == &format!("game-{t}-{n}")));
+            }
+        }
     }
 
     #[test]

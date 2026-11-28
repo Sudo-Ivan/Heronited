@@ -28,9 +28,18 @@ pub fn unique_tmp_path(path: &Path) -> PathBuf {
     path.with_file_name(format!(".{name}{MARK}{}-{n}.tmp", std::process::id()))
 }
 
-/// Writes `bytes` to a unique temp file next to `path`, fsyncs it and renames
-/// it over `path`. The temp file is removed if anything fails. `mode` sets the
-/// Unix permissions (the target keeps the temp file's, not the old one's).
+#[cfg(unix)]
+fn sync_parent_dir(path: &Path) {
+    let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    if let Err(e) = fs::File::open(parent).and_then(|dir| dir.sync_all()) {
+        log::debug!("syncing the parent directory of {} after its atomic write: {e}", path.display());
+    }
+}
+
+/// Writes `bytes` to a unique temp file next to `path`, fsyncs it, renames
+/// it over `path` and syncs the parent directory on Unix. The temp file is
+/// removed if anything fails. `mode` sets the Unix permissions (the target
+/// keeps the temp file's, not the old one's).
 /// The temp file is made new, never written through a link left in its place
 /// (a Wine prefix is writable by the programs in the sandbox).
 pub fn write_atomic(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<()> {
@@ -57,7 +66,10 @@ pub fn write_atomic(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<
         let _ = mode;
         f.sync_all()?;
         drop(f);
-        heronite_platform::fs::rename_replacing(&tmp, path)
+        heronite_platform::fs::rename_replacing(&tmp, path)?;
+        #[cfg(unix)]
+        sync_parent_dir(path);
+        Ok(())
     })();
     if result.is_err() {
         let _ = fs::remove_file(&tmp);
@@ -204,6 +216,14 @@ mod tests {
         fs::create_dir_all(blocked.join("inner")).unwrap();
         assert!(write_atomic(&blocked, b"x", None).is_err());
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn write_atomic_syncs_the_directory_entry() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("synced.txt");
+        write_atomic(&p, b"durable", None).unwrap();
+        assert_eq!(fs::read(&p).unwrap(), b"durable");
     }
 
     #[test]

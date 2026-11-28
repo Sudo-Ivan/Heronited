@@ -191,12 +191,16 @@ impl Launcher {
             sessions.insert(req.app_name.clone(), control.clone());
         }
         self.shared.send(LaunchEvent::Launching { app_name: req.app_name.clone() });
+        let app_name = req.app_name.clone();
         let shared = self.shared.clone();
-        std::thread::Builder::new()
-            .name(format!("launch-{}", req.app_name))
-            .spawn(move || run_session(shared, req, control))
-            .map_err(|e| LaunchError::Unavailable(e.to_string()))?;
-        Ok(())
+        let spawned = std::thread::Builder::new().name(format!("launch-{app_name}")).spawn(move || run_session(shared, req, control));
+        match spawned {
+            Ok(_) => Ok(()),
+            Err(e) => {
+                self.shared.sessions.lock().unwrap().remove(&app_name);
+                Err(LaunchError::Unavailable(e.to_string()))
+            }
+        }
     }
 
     /// Stops a game: kills its process tree (not for Steam games unless
