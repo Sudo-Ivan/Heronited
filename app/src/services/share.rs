@@ -122,6 +122,7 @@ pub struct ShareService {
     queue: Arc<Mutex<VecDeque<BatchWork>>>,
     worker_busy: Arc<AtomicBool>,
     polling: bool,
+    reload_generation: u64,
 }
 
 struct BatchWork {
@@ -150,6 +151,7 @@ impl ShareService {
             queue: Arc::new(Mutex::new(VecDeque::new())),
             worker_busy: Arc::new(AtomicBool::new(false)),
             polling: false,
+            reload_generation: 0,
         }
     }
 
@@ -163,11 +165,16 @@ impl ShareService {
     /// Reload after the Settings page saves `share.json`.
     #[allow(dead_code)]
     pub fn reload(&mut self, cx: &mut Context<Self>) {
+        self.reload_generation += 1;
+        let generation = self.reload_generation;
         let paths = self.paths.clone();
         cx.spawn(async move |this, cx| {
             let targets = cx.background_executor().spawn(async move { Targets::load(&paths) }).await;
             if let Some(this) = this.upgrade() {
                 this.update(cx, |service: &mut ShareService, cx| {
+                    if service.reload_generation != generation {
+                        return;
+                    }
                     service.targets = targets;
                     service.history_loaded = false;
                     cx.notify();
@@ -175,6 +182,10 @@ impl ShareService {
             }
         })
         .detach();
+    }
+
+    fn mutated(&mut self) {
+        self.reload_generation += 1;
     }
 
     fn save_targets(&mut self, before: Targets, cx: &mut Context<Self>) -> anyhow::Result<()> {
@@ -192,6 +203,7 @@ impl ShareService {
 
     /// Adds or replaces a target and writes `share.json`.
     pub fn upsert_target(&mut self, target: Target, cx: &mut Context<Self>) -> anyhow::Result<()> {
+        self.mutated();
         let before = self.targets.clone();
         self.targets.upsert(target);
         self.save_targets(before, cx)
@@ -199,6 +211,7 @@ impl ShareService {
 
     /// Removes a target and its default marker.
     pub fn remove_target(&mut self, id: &str, cx: &mut Context<Self>) -> anyhow::Result<()> {
+        self.mutated();
         let before = self.targets.clone();
         self.targets.remove(id);
         self.save_targets(before, cx)
@@ -206,6 +219,7 @@ impl ShareService {
 
     /// Pins the default target (`None`: the first enabled one).
     pub fn set_default(&mut self, id: Option<String>, cx: &mut Context<Self>) -> anyhow::Result<()> {
+        self.mutated();
         let before = self.targets.clone();
         self.targets.default = id;
         self.save_targets(before, cx)
@@ -213,6 +227,7 @@ impl ShareService {
 
     /// Saves how uploaded files are named.
     pub fn set_naming(&mut self, naming: Naming, cx: &mut Context<Self>) -> anyhow::Result<()> {
+        self.mutated();
         let before = self.targets.clone();
         self.targets.naming = naming;
         self.save_targets(before, cx)

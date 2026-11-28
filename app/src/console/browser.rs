@@ -97,6 +97,7 @@ impl Browser {
 
     fn open(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
         self.dir = dir.clone();
+        self.entries.clear();
         self.loading = true;
         self.nav.reset();
         let kind = self.kind.clone();
@@ -156,6 +157,7 @@ impl PadTarget for Browser {
             Pad::Y => self.open(home(), cx),
             Pad::X if self.kind == PickKind::Folder => cx.emit(BrowserEvent::Picked(self.dir.clone())),
             Pad::Start => cx.emit(BrowserEvent::Cancel),
+            _ if self.loading => {}
             _ => {
                 let rows = self.rows();
                 match self.nav.on_pad(pad, &rows) {

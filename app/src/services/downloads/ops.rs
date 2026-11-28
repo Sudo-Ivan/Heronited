@@ -101,16 +101,18 @@ impl Downloads {
         let (tx, mut rx) = unbounded::<OpMsg>();
         let data_paths = self.data_paths.clone();
         let c = cancel.unwrap_or_else(Cancel::new);
-        std::thread::Builder::new()
-            .name("store-op".into())
-            .spawn(move || {
-                let progress_tx: UnboundedSender<OpMsg> = tx.clone();
-                let result = work(&data_paths, &c, &move |p| {
-                    let _ = progress_tx.unbounded_send(OpMsg::Percent(p));
-                });
-                let _ = tx.unbounded_send(OpMsg::Done(result));
-            })
-            .expect("spawning a store operation");
+        let worker_tx = tx.clone();
+        let spawned = std::thread::Builder::new().name("store-op".into()).spawn(move || {
+            let progress_tx: UnboundedSender<OpMsg> = worker_tx.clone();
+            let result = work(&data_paths, &c, &move |p| {
+                let _ = progress_tx.unbounded_send(OpMsg::Percent(p));
+            });
+            let _ = worker_tx.unbounded_send(OpMsg::Done(result));
+        });
+        if let Err(e) = spawned {
+            let result = OpResult { ok: false, aborted: false, warning: false, message: e.to_string() };
+            let _ = tx.unbounded_send(OpMsg::Done(result));
+        }
         let app = app_name.to_string();
         let label = label.to_string();
         cx.spawn(async move |this, cx| {

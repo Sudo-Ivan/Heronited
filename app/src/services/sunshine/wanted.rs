@@ -50,8 +50,36 @@ pub fn fingerprint(lib: &Library, prefs: &Prefs) -> u64 {
     h.finish()
 }
 
+/// Sunshine parses and spawns the command itself; there is no shell expansion.
+#[cfg(not(windows))]
 fn quoted(s: &str) -> String {
-    format!("\"{s}\"")
+    format!("\"{}\"", s.replace('"', "\\\""))
+}
+
+/// See the POSIX one. Only backslashes before a quote are special on Windows.
+#[cfg(windows)]
+fn quoted(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    let mut backslashes = 0;
+    for c in s.chars() {
+        match c {
+            '\\' => backslashes += 1,
+            '"' => {
+                out.push_str(&"\\".repeat(backslashes * 2 + 1));
+                out.push('"');
+                backslashes = 0;
+            }
+            _ => {
+                out.push_str(&"\\".repeat(backslashes));
+                out.push(c);
+                backslashes = 0;
+            }
+        }
+    }
+    out.push_str(&"\\".repeat(backslashes * 2));
+    out.push('"');
+    out
 }
 
 /// Percent-encodes a URL query value (the URL parser decodes it).

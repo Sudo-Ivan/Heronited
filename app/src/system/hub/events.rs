@@ -227,6 +227,13 @@ fn show_from_tray(cx: &mut App) {
 /// `heronite://stop`: closes the game when it runs here (a Sunshine stream
 /// of it ended); anything else running is left alone.
 fn stop_game(cx: &mut App, req: &crate::system::cli::LaunchRequest) {
+    if let Some(runner) = &req.runner {
+        let matches = hub(cx).0.borrow().runtime.session_info(&req.app_name).is_some_and(|session| session.runner == *runner);
+        if !matches {
+            log::info!("stop request for {} ({runner}): runner does not match the running game", req.app_name);
+            return;
+        }
+    }
     stop_running(cx, &req.app_name);
 }
 

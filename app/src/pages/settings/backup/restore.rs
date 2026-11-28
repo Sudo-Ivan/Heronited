@@ -75,13 +75,17 @@ pub(super) fn reload(d: &mut SettingsPage, cx: &mut Context<SettingsPage>) {
         return;
     }
     cx.spawn(async move |this, cx| {
+        let read_folder = folder.clone();
         let (list, bytes) = cx
             .background_spawn(async move {
-                let path = PathBuf::from(&folder);
+                let path = PathBuf::from(&read_folder);
                 (snapshot::list(&path), snapshot::folder_usage(&path))
             })
             .await;
         this.update(cx, |d, cx| {
+            if d.settings.backup.folder.trim() != folder.as_str() {
+                return;
+            }
             let r = &mut d.backup.restore;
             if r.open.as_ref().is_some_and(|p| !list.iter().any(|i| &i.path == p) && r.other.is_none()) {
                 r.open = None;

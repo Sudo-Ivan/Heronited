@@ -33,6 +33,8 @@ pub struct State {
     button_open: bool,
     /// What a key bound in the desktop's settings runs (Linux).
     command: Option<String>,
+    writing: bool,
+    dirty: bool,
 }
 
 impl State {
@@ -51,6 +53,8 @@ impl State {
             hotkey_refused: None,
             button_open: false,
             command,
+            writing: false,
+            dirty: false,
         }
     }
 }
@@ -76,19 +80,37 @@ impl SettingsPage {
     }
 }
 
+/// Writes `overlay.json` off the UI thread, one write at a time, the last
+/// options last.
+fn persist(d: &mut SettingsPage, cx: &mut Context<SettingsPage>) {
+    if d.overlay.writing {
+        d.overlay.dirty = true;
+        return;
+    }
+    d.overlay.writing = true;
+    let prefs = d.overlay.prefs.clone();
+    let app = d.ctx.app.clone();
+    cx.spawn(async move |this, cx| {
+        if let Err(e) = cx.background_spawn(async move { prefs.save(&app) }).await {
+            log::warn!("saving the overlay options: {e:#}");
+        }
+        this.update(cx, |d, cx| {
+            d.overlay.writing = false;
+            if std::mem::take(&mut d.overlay.dirty) {
+                persist(d, cx);
+            }
+        })
+        .ok();
+    })
+    .detach();
+}
+
 /// Changes the options, saves them (off the UI thread) and hands them to the
 /// overlay.
 pub(super) fn update(d: &mut SettingsPage, cx: &mut Context<SettingsPage>, change: impl FnOnce(&mut OverlayPrefs)) {
     change(&mut d.overlay.prefs);
     let prefs = d.overlay.prefs.clone();
-    let app = d.ctx.app.clone();
-    let saved = prefs.clone();
-    cx.background_spawn(async move {
-        if let Err(e) = saved.save(&app) {
-            log::warn!("saving the overlay options: {e:#}");
-        }
-    })
-    .detach();
+    persist(d, cx);
     if let Some(service) = crate::overlay::get(cx) {
         service.update(cx, |s, cx| s.set_prefs(prefs, cx));
     }

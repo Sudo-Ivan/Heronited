@@ -162,6 +162,7 @@ fn button_sm_enabled_for_host(cx: &mut Context<SettingsPage>) -> Stateful<Div> {
 fn fetch_host_key(d: &mut SettingsPage, cx: &mut Context<SettingsPage>) {
     let host = d.share.form.sftp_host.read(cx).value().trim().to_string();
     let port = d.share.form.sftp_port.read(cx).value().trim().parse::<u16>().unwrap_or(22);
+    let editing = d.share.editing.clone();
     if host.is_empty() {
         d.share.form.host_key.error = Some(tr!("Enter the host").to_string());
         cx.notify();
@@ -170,11 +171,18 @@ fn fetch_host_key(d: &mut SettingsPage, cx: &mut Context<SettingsPage>) {
     d.share.form.host_key.checking = true;
     d.share.form.host_key.error = None;
     cx.notify();
+    let fetch_host = host.clone();
     cx.spawn(async move |this, cx| {
-        let outcome = cx.background_executor().spawn(async move { heronite_share::sftp::fetch_host_key(&host, port) }).await;
+        let outcome = cx.background_executor().spawn(async move { heronite_share::sftp::fetch_host_key(&fetch_host, port) }).await;
         if let Some(this) = this.upgrade() {
             this.update(cx, |d, cx| {
                 d.share.form.host_key.checking = false;
+                let current_host = d.share.form.sftp_host.read(cx).value().trim().to_string();
+                let current_port = d.share.form.sftp_port.read(cx).value().trim().parse::<u16>().unwrap_or(22);
+                if d.share.editing != editing || current_host != host || current_port != port {
+                    cx.notify();
+                    return;
+                }
                 match outcome {
                     Ok(key) => {
                         d.share.form.host_key.fetched = Some(key);

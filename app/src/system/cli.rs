@@ -288,10 +288,9 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Cli {
                 match path {
                     None => cli.errors.push("--share needs a file: --share <path>".into()),
                     Some(path) => {
-                        if let Err(e) = check_share_path(path) {
-                            cli.errors.push(e);
-                        } else {
-                            cli.share_files.push(path.clone());
+                        match check_share_path(path) {
+                            Ok(path) => cli.share_files.push(path),
+                            Err(e) => cli.errors.push(e),
                         }
                         i += 1;
                     }
@@ -377,12 +376,14 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Cli {
 /// Extensions `--share` accepts: the captures the app makes.
 pub const SHARE_EXTENSIONS: [&str; 10] = ["png", "jpg", "jpeg", "webp", "gif", "mp4", "webm", "mkv", "mov", "avi"];
 
-/// The path must exist, be a regular file and look like a capture.
-pub fn check_share_path(path: &str) -> Result<(), String> {
-    let p = std::path::Path::new(path);
-    if !p.exists() {
+/// The path must exist, be a regular file and look like a capture. Returns
+/// its canonical form: a running instance has another working folder.
+pub fn check_share_path(path: &str) -> Result<String, String> {
+    let given = std::path::Path::new(path);
+    if !given.exists() {
         return Err(format!("--share: {path} does not exist"));
     }
+    let p = std::fs::canonicalize(given).map_err(|e| format!("--share: {path} could not be resolved: {e}"))?;
     if !p.is_file() {
         return Err(format!("--share: {path} is not a file"));
     }
@@ -390,7 +391,7 @@ pub fn check_share_path(path: &str) -> Result<(), String> {
     if !SHARE_EXTENSIONS.contains(&ext.as_str()) {
         return Err(format!("--share: {path} is not a capture (png, jpg, webp, gif, mp4, webm, mkv, mov, avi)"));
     }
-    Ok(())
+    p.into_os_string().into_string().map_err(|_| format!("--share: {path} is not valid Unicode"))
 }
 
 impl Cli {

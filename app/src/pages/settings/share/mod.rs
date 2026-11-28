@@ -38,11 +38,24 @@ enum NamingChoice {
     Template,
 }
 
+/// `/` shapes remote folders; the naming engine sanitizes every segment.
+const DEFAULT_NAME_TEMPLATE: &str = "{game}/{date}/{stem}.{ext}";
+
+fn naming_state(mode: &NameMode) -> (NamingChoice, String) {
+    match mode {
+        NameMode::Random => (NamingChoice::Random, String::new()),
+        NameMode::Original => (NamingChoice::Original, String::new()),
+        NameMode::Template(t) => (NamingChoice::Template, t.clone()),
+    }
+}
+
 pub struct State {
     svc: Entity<ShareService>,
     form: FormControls,
     naming_template: Entity<InputState>,
     naming_choice: NamingChoice,
+    /// A console-mode naming change to put into the input on the next desktop render.
+    naming_template_sync: Option<String>,
     /// Target id being edited; `None` is a new target.
     editing: Option<String>,
     confirm_remove: Option<String>,
@@ -56,11 +69,7 @@ impl State {
     pub fn new(window: &mut Window, cx: &mut Context<SettingsPage>) -> Self {
         let svc = crate::services::share(cx);
         cx.observe(&svc, |_, _, cx| cx.notify()).detach();
-        let (choice, template) = match &svc.read(cx).targets().naming.mode {
-            NameMode::Random => (NamingChoice::Random, String::new()),
-            NameMode::Original => (NamingChoice::Original, String::new()),
-            NameMode::Template(t) => (NamingChoice::Template, t.clone()),
-        };
+        let (choice, template) = naming_state(&svc.read(cx).targets().naming.mode);
         let naming_template = cx.new(|cx| InputState::new(window, cx));
         naming_template.update(cx, |s, cx| s.set_value(template, window, cx));
         on_commit(&naming_template, window, cx, |d, value, _, cx| {
@@ -73,6 +82,7 @@ impl State {
             form: FormControls::new(window, cx),
             naming_template,
             naming_choice: choice,
+            naming_template_sync: None,
             editing: None,
             confirm_remove: None,
             confirm_delete: None,
@@ -354,7 +364,7 @@ fn options_card(d: &SettingsPage, cx: &mut Context<SettingsPage>) -> AnyElement 
                         NamingChoice::Original => NameMode::Original,
                         NamingChoice::Template => {
                             if d.share.naming_template.read(cx).value().trim().is_empty() {
-                                d.share.naming_template.update(cx, |s, cx| s.set_value("{game}/{date}/{stem}.{ext}", window, cx));
+                                d.share.naming_template.update(cx, |s, cx| s.set_value(DEFAULT_NAME_TEMPLATE, window, cx));
                             }
                             NameMode::Template(d.share.naming_template.read(cx).value().trim().to_string())
                         }
@@ -459,17 +469,24 @@ pub(super) fn console_apply(d: &mut SettingsPage, outcome: Outcome, cx: &mut Con
                 1 => NameMode::Original,
                 _ => match &d.share.svc.read(cx).targets().naming.mode {
                     NameMode::Template(template) => NameMode::Template(template.clone()),
-                    _ => NameMode::Template("{game}-{stem}-{rand}.{ext}".into()),
+                    _ => NameMode::Template(DEFAULT_NAME_TEMPLATE.into()),
                 },
             };
+            let (choice, template) = naming_state(&mode);
             let svc = d.share.svc.clone();
-            let _ = svc.update(cx, |s, cx| s.set_naming(Naming { mode }, cx));
+            if svc.update(cx, |s, cx| s.set_naming(Naming { mode }, cx)).is_ok() {
+                d.share.naming_choice = choice;
+                d.share.naming_template_sync = Some(template);
+            }
         }
         _ => {}
     }
 }
 
-pub fn render(d: &mut SettingsPage, _window: &mut Window, cx: &mut Context<SettingsPage>) -> AnyElement {
+pub fn render(d: &mut SettingsPage, window: &mut Window, cx: &mut Context<SettingsPage>) -> AnyElement {
+    if let Some(template) = d.share.naming_template_sync.take() {
+        d.share.naming_template.update(cx, |s, cx| s.set_value(template, window, cx));
+    }
     let mut out = div().flex().flex_col().gap(px(4.)).max_w(px(760.));
     out = out.child(meta_text(tr!(
         "Upload screenshots and clips to your own server. Test a target before relying on it, and pin the key of SFTP servers."

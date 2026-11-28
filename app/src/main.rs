@@ -221,8 +221,10 @@ fn hand_off() -> ! {
 }
 
 /// `--share` with no other request: the running instance takes it, or the
-/// files go up right here. Never opens the single-instance socket, a window
-/// or a display connection. The exit code is the process's.
+/// files go up right here. Parsing canonicalized the paths in this process,
+/// so the instance's working folder does not matter. Never opens the
+/// single-instance socket, a window or a display connection. The exit code is
+/// the process's.
 fn share_cli(cli: &system::cli::Cli) -> i32 {
     use system::single_instance::{forward, socket_path, Forward, Message};
     if !env::flag("HERONITE_NO_SINGLE_INSTANCE") {
