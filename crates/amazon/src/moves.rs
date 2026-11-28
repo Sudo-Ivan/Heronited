@@ -61,16 +61,37 @@ fn move_with(
     }
 
     on_percent(0.);
-    if force_copy || fs::rename(&old, &target).is_err() {
-        copy_then_remove(&old, &target, cancel, on_percent)?;
+    let copied = force_copy || fs::rename(&old, &target).is_err();
+    if copied {
+        copy_full(&old, &target, cancel, on_percent)?;
     }
     on_percent(100.);
 
     let new_path = target.to_string_lossy().into_owned();
-    if let Err(err) = installed::set_path(paths, app_name, &new_path) {
-        // Put the folder back: nile still points at the old place.
-        let _ = fs::rename(&target, &old);
+    let pointed = installed::set_path(paths, app_name, &new_path).and_then(|written| {
+        if written {
+            Ok(())
+        } else {
+            Err(anyhow!(tr!("The game is not in the installed list anymore")))
+        }
+    });
+    if let Err(err) = pointed {
+        // nile still points at the old place: undo the move. A copy cannot be
+        // renamed back across disks, so it goes as it came.
+        if copied {
+            if let Err(clean) = fs::remove_dir_all(&target) {
+                log::warn!("removing the copy {} after a failed move: {clean}", target.display());
+            }
+        } else {
+            let _ = fs::rename(&target, &old);
+        }
         return Err(err);
+    }
+    if copied {
+        // The copy is complete and nile points at it.
+        if let Err(err) = fs::remove_dir_all(&old) {
+            log::warn!("removing the old folder {}: {err}", old.display());
+        }
     }
     if let Err(err) = library::write_library(paths) {
         log::warn!("rebuilding the Amazon library: {err:#}");
@@ -78,9 +99,9 @@ fn move_with(
     Ok(new_path)
 }
 
-/// Copies `old` to `target` and removes `old`. A failed or cancelled copy
-/// removes what it wrote and leaves `old` as it was.
-fn copy_then_remove(old: &Path, target: &Path, cancel: &Cancel, on_percent: &mut dyn FnMut(f64)) -> Result<()> {
+/// Copies `old` to `target`. A failed or cancelled copy removes what it
+/// wrote and leaves `old` as it was; `old` goes only once the move is done.
+fn copy_full(old: &Path, target: &Path, cancel: &Cancel, on_percent: &mut dyn FnMut(f64)) -> Result<()> {
     let total = tree_size(old).max(1);
     let mut copied = 0u64;
     let mut last = -1.;
@@ -97,10 +118,6 @@ fn copy_then_remove(old: &Path, target: &Path, cancel: &Cancel, on_percent: &mut
             log::warn!("removing the partial copy {}: {clean}", target.display());
         }
         return Err(err);
-    }
-    if let Err(err) = fs::remove_dir_all(old) {
-        // The copy is complete and nile will point at it.
-        log::warn!("removing the old folder {}: {err}", old.display());
     }
     Ok(())
 }
@@ -290,6 +307,31 @@ mod tests {
         let new_base = env.root().join("new");
         let err = move_with(&env.paths, ID, &new_base.to_string_lossy(), &cancel, &mut |_| {}, true).unwrap_err().to_string();
         assert!(err.contains("cancelled"), "{err}");
+        assert!(old.join("run.exe").exists());
+        assert!(!new_base.join("Cool Game").exists());
+        assert_eq!(installed::get(&env.paths, ID).unwrap().path, old.to_string_lossy());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_path_write_rolls_a_copy_back() {
+        use std::os::unix::fs::PermissionsExt;
+        let env = Env::new();
+        let old = setup(&env);
+        let new_base = env.root().join("new");
+        // The nile config folder takes no writes: set_path fails after the copy.
+        let nile_dir = installed::file(&env.paths).parent().unwrap().to_path_buf();
+        fs::set_permissions(&nile_dir, fs::Permissions::from_mode(0o555)).unwrap();
+        if fs::write(nile_dir.join("probe"), b"").is_ok() {
+            // root ignores the permission bits: nothing to test here.
+            let _ = fs::remove_file(nile_dir.join("probe"));
+            fs::set_permissions(&nile_dir, fs::Permissions::from_mode(0o755)).unwrap();
+            return;
+        }
+        let err = move_with(&env.paths, ID, &new_base.to_string_lossy(), &Cancel::new(), &mut |_| {}, true);
+        fs::set_permissions(&nile_dir, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(err.is_err());
+        // The copy is gone, the game never left, nile still points at it.
         assert!(old.join("run.exe").exists());
         assert!(!new_base.join("Cool Game").exists());
         assert_eq!(installed::get(&env.paths, ID).unwrap().path, old.to_string_lossy());
