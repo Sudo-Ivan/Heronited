@@ -476,7 +476,14 @@ const GUIDE_CODES: [u16; 2] = [0x13c, 172];
 /// Nintendo Y, [`Button::X`]). Xbox drivers (`xpad`, `xone`, `xpadneo`,
 /// `hid-microsoft`) and Valve's pads (`hid-steam`, Steam Input's virtual pad)
 /// report Xbox's letters instead (`BTN_X` 0x133 = left, `BTN_Y` 0x134 = top).
-const POSITIONAL_DRIVERS: [&str; 3] = ["playstation", "sony", "nintendo"];
+/// Substrings in a driver name that mean it follows the positional face-button
+/// layout. Real sysfs names are often `hid-playstation`, `hid-sony`, or
+/// `hid-nintendo`.
+const POSITIONAL_DRIVER_MARKERS: [&str; 3] = ["playstation", "sony", "nintendo"];
+/// Drivers that report Xbox letter order even when a name might look ambiguous.
+const NON_POSITIONAL_DRIVERS: [&str; 6] = ["xpad", "xpadneo", "xone", "hid-microsoft", "steam", "hid-steam"];
+/// Parent drivers that do not identify the gamepad layout.
+const GENERIC_DRIVERS: [&str; 3] = ["usbhid", "hid-generic", "uhid"];
 
 /// Opens `path` when it is a controller: it has a south (A) button. Devices
 /// that only look like gamepads (the "joystick" interface of some wireless
@@ -513,17 +520,39 @@ fn open_pad(path: &Path) -> io::Result<Option<Pad>> {
     Ok(Some(Pad { dev, info, x, y, rx, sx: 0., sy: 0., kind, positional_xy }))
 }
 
-/// The kernel driver bound to the parent device of an evdev node
-/// (`/dev/input/event7`), from `<sysfs_input>/event7/device/device/driver`.
-/// Virtual `uinput` devices have no parent driver and return `None`.
-fn driver_of(sysfs_input: &Path, node: &Path) -> Option<String> {
-    let name = node.file_name()?;
-    let driver = std::fs::read_link(sysfs_input.join(name).join("device/device/driver")).ok()?;
+fn driver_link_name(path: &Path) -> Option<String> {
+    let driver = std::fs::read_link(path).ok()?;
     Some(driver.file_name()?.to_string_lossy().into_owned())
 }
 
+fn is_generic_driver(name: &str) -> bool {
+    GENERIC_DRIVERS.iter().any(|g| name.eq_ignore_ascii_case(g))
+}
+
+/// The kernel driver bound to the parent device of an evdev node
+/// (`/dev/input/event7`), from `<sysfs_input>/event7/device/device/driver`.
+/// When that link is missing or names a generic HID driver (`usbhid`,
+/// `hid-generic`, `uhid`), one more ancestor is tried
+/// (`.../device/device/device/driver`). Virtual `uinput` devices have no
+/// parent driver and return `None`.
+fn driver_of(sysfs_input: &Path, node: &Path) -> Option<String> {
+    let name = node.file_name()?;
+    let dev = sysfs_input.join(name).join("device");
+    let primary = driver_link_name(&dev.join("device/driver"));
+    if primary.as_deref().is_some_and(|d| !is_generic_driver(d)) {
+        return primary;
+    }
+    let fallback = driver_link_name(&dev.join("device/device/driver"));
+    fallback.or(primary)
+}
+
 fn is_positional_driver(driver: Option<&str>) -> bool {
-    driver.is_some_and(|d| POSITIONAL_DRIVERS.contains(&d))
+    let Some(d) = driver else { return false };
+    let lower = d.to_lowercase();
+    if NON_POSITIONAL_DRIVERS.iter().any(|n| lower == n.to_lowercase()) {
+        return false;
+    }
+    POSITIONAL_DRIVER_MARKERS.iter().any(|m| lower.contains(m))
 }
 
 fn set_nonblocking(dev: &evdev::raw_stream::RawDevice) -> io::Result<()> {
@@ -623,35 +652,55 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let class = root.path().join("class");
         let drivers = root.path().join("drivers");
+        let link_driver = |parent: &Path, driver: &str| {
+            let target = drivers.join(driver);
+            std::fs::create_dir_all(&target).unwrap();
+            std::os::unix::fs::symlink(target, parent.join("driver")).unwrap();
+        };
         let add = |event: &str, driver: Option<&str>| {
             let dev = class.join(event).join("device");
             std::fs::create_dir_all(&dev).unwrap();
             if let Some(driver) = driver {
-                let target = drivers.join(driver);
-                std::fs::create_dir_all(&target).unwrap();
                 std::fs::create_dir_all(dev.join("device")).unwrap();
-                std::os::unix::fs::symlink(target, dev.join("device/driver")).unwrap();
+                link_driver(&dev.join("device"), driver);
             }
         };
         add("event7", Some("playstation"));
         add("event8", Some("sony"));
         add("event9", Some("nintendo"));
-        add("event10", Some("xpad"));
-        add("event11", Some("steam"));
-        add("event12", None);
+        add("event10", Some("hid-playstation"));
+        add("event11", Some("hid-sony"));
+        add("event12", Some("hid-nintendo"));
+        add("event13", Some("xpad"));
+        add("event14", Some("xpadneo"));
+        add("event15", Some("steam"));
+        add("event16", None);
+
+        let dev = class.join("event17").join("device");
+        std::fs::create_dir_all(&dev.join("device")).unwrap();
+        link_driver(&dev.join("device"), "usbhid");
+        std::fs::create_dir_all(dev.join("device/device")).unwrap();
+        link_driver(&dev.join("device/device"), "hid-playstation");
 
         for (event, want) in [
             ("event7", true),
             ("event8", true),
             ("event9", true),
-            ("event10", false),
-            ("event11", false),
-            ("event12", false),
+            ("event10", true),
+            ("event11", true),
+            ("event12", true),
+            ("event13", false),
+            ("event14", false),
+            ("event15", false),
+            ("event16", false),
+            ("event17", true),
             ("event99", false),
         ] {
             let driver = driver_of(&class, &PathBuf::from("/dev/input").join(event));
             assert_eq!(is_positional_driver(driver.as_deref()), want, "{event} ({driver:?})");
         }
+        let usbhid = driver_of(&class, &PathBuf::from("/dev/input/event17"));
+        assert_eq!(usbhid.as_deref(), Some("hid-playstation"));
     }
 
     /// A fake controller with a d-pad (`/dev/uinput` must be writable).
