@@ -30,6 +30,7 @@ use crate::dialogs::metadata_update::hub::{hub, HubEvent, HubGlobal};
 use crate::icons::Icon;
 use crate::pages::Page;
 use crate::services::update::{self, Phase};
+use crate::services::widgets::{capsule_bar_layer, capsule_fill_swatch};
 use crate::theme;
 
 /// How often the tasks are read.
@@ -509,27 +510,28 @@ impl CollectionView {
         } else {
             div().flex_none().child(glyph).into_any_element()
         };
-        let bar =
-            div().absolute().left(u(16.)).right(u(16.)).bottom(u(5.)).h(u(2.)).rounded_full().bg(kit::ink(0.12)).overflow_hidden().child(
-                match progress {
-                    Some(p) => div().h_full().w(relative(p.clamp(0.02, 1.))).rounded_full().bg(theme::console_focus()).into_any_element(),
-                    // Not counted: a light sweeping along.
-                    None if motion::on() => div()
+        let bar = div().absolute().left(u(16.)).right(u(16.)).bottom(u(5.)).h(u(2.)).overflow_hidden().child(match progress {
+            Some(p) => capsule_bar_layer(kit::ink(0.12), Some(p.clamp(0.02, 1.)), theme::console_focus().into()).into_any_element(),
+            None if motion::on() => div()
+                .relative()
+                .size_full()
+                .child(capsule_bar_layer(kit::ink(0.12), None, theme::console_focus().into()))
+                .child(
+                    div()
                         .absolute()
                         .top_0()
                         .bottom_0()
                         .w(relative(0.3))
-                        .rounded_full()
-                        .bg(theme::console_focus())
+                        .child(capsule_fill_swatch(theme::console_focus().into()))
                         .with_animation(
                             "console-activity-sweep",
                             Animation::new(Duration::from_millis(1400)).repeat().with_easing(ease_in_out).with_max_fps(30.),
                             |d, t| d.left(relative(-0.3 + 1.3 * t)),
-                        )
-                        .into_any_element(),
-                    None => div().into_any_element(),
-                },
-            );
+                        ),
+                )
+                .into_any_element(),
+            None => capsule_bar_layer(kit::ink(0.12), None, theme::console_focus().into()).into_any_element(),
+        });
         let pill = div()
             .id("console-activity")
             .relative()

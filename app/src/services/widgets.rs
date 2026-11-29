@@ -10,24 +10,86 @@ use heronite_images::{ImageRef, Variant};
 use crate::images::ImageStore;
 use crate::theme;
 
-/// Thin horizontal progress bar. `percent` is 0..=100; `None` draws an empty
-/// track (unknown progress).
-pub fn progress_bar(percent: Option<f32>, height: f32, color: Rgba) -> Div {
-    let fill = percent.unwrap_or(0.).clamp(0., 100.) / 100.;
+/// Capsule corner radius for a horizontal bar of `height` logical px.
+pub fn capsule_radius(height: f32) -> f32 {
+    height / 2.
+}
+
+/// Radius for a fill capsule so it stays rounded at both ends (`fill_width` logical px).
+pub fn capsule_fill_radius(bar_height: f32, fill_width: f32) -> f32 {
+    capsule_radius(bar_height).min(fill_width / 2.)
+}
+
+/// Paints a capsule track and optional left-aligned fill. GPUI does not clip
+/// children to a parent's rounded corners: paint the capsule here instead.
+pub fn capsule_bar_layer(track: Hsla, fill_frac: Option<f32>, fill_color: Hsla) -> Canvas<()> {
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            let h = f32::from(bounds.size.height);
+            let w = f32::from(bounds.size.width);
+            if h <= 0. || w <= 0. {
+                return;
+            }
+            let tr = capsule_radius(h);
+            window.paint_quad(fill(bounds, track).corner_radii(Corners::all(px(tr))));
+            if let Some(frac) = fill_frac.filter(|&f| f > 0.) {
+                let fw = w * frac.clamp(0., 1.);
+                if fw > 0. {
+                    let fb = Bounds::new(bounds.origin, size(px(fw), bounds.size.height));
+                    let fr = capsule_fill_radius(h, fw);
+                    window.paint_quad(fill(fb, fill_color).corner_radii(Corners::all(px(fr))));
+                }
+            }
+        },
+    )
+    .size_full()
+}
+
+/// Fills its parent's box with a capsule of `color` (for a busy-bar sweep).
+pub fn capsule_fill_swatch(color: Hsla) -> Canvas<()> {
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            let h = f32::from(bounds.size.height);
+            let w = f32::from(bounds.size.width);
+            if h <= 0. || w <= 0. {
+                return;
+            }
+            let r = capsule_fill_radius(h, w);
+            window.paint_quad(fill(bounds, color).corner_radii(Corners::all(px(r))));
+        },
+    )
+    .size_full()
+}
+
+/// Horizontal capsule bar: `fill_frac` is 0..=1, `None` is track only.
+pub fn capsule_bar(height: f32, track: Hsla, fill_frac: Option<f32>, fill_color: Hsla) -> Div {
     div()
         .relative()
         .w_full()
         .h(px(height))
-        .rounded_full()
-        .bg(theme::ink_a(0.14))
         .overflow_hidden()
-        .child(div().absolute().top_0().left_0().bottom_0().w(relative(fill)).rounded_full().bg(color))
+        .child(capsule_bar_layer(track, fill_frac, fill_color))
+}
+
+/// Thin horizontal progress bar. `percent` is 0..=100; `None` draws an empty
+/// track (unknown progress).
+pub fn progress_bar(percent: Option<f32>, height: f32, color: Rgba) -> Div {
+    let frac = percent.map(|p| p.clamp(0., 100.) / 100.);
+    capsule_bar(height, theme::ink_a(0.14), frac, color.into())
 }
 
 /// A bar with a light sweeping across, for work that gives no percentage.
 pub fn busy_bar(id: impl Into<ElementId>, height: f32) -> AnyElement {
-    let track = div().relative().w_full().h(px(height)).rounded_full().bg(theme::ink_a(0.14)).overflow_hidden();
-    let sweep = div().absolute().top_0().bottom_0().w(relative(0.3)).rounded_full().bg(theme::accent());
+    let accent: Hsla = theme::accent().into();
+    let track = capsule_bar(height, theme::ink_a(0.14), None, accent);
+    let sweep = div()
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .w(relative(0.3))
+        .child(capsule_fill_swatch(accent));
     if !theme::animations() {
         return track.child(sweep.left(relative(0.35))).into_any_element();
     }
@@ -267,7 +329,20 @@ pub fn cover_box(src: Option<ImageSource>, w: f32, h: f32) -> Div {
 
 #[cfg(test)]
 mod tests {
-    use super::{duration_text, eta_secs};
+    use super::{capsule_fill_radius, capsule_radius, duration_text, eta_secs};
+
+    #[test]
+    fn capsule_radius_is_half_the_bar_height() {
+        assert_eq!(capsule_radius(6.), 3.);
+        assert_eq!(capsule_radius(10.), 5.);
+    }
+
+    #[test]
+    fn fill_radius_caps_at_half_the_fill_width() {
+        assert_eq!(capsule_fill_radius(6., 100.), 3.);
+        assert_eq!(capsule_fill_radius(6., 4.), 2.);
+        assert_eq!(capsule_fill_radius(2., 0.5), 0.25);
+    }
 
     #[test]
     fn etas_are_read_from_the_tools_clock() {
