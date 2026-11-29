@@ -198,6 +198,10 @@ pub enum Icon {
     EmuGopher64,
     EmuEpsxe,
     EmuDesmume,
+    EmuDosBox,
+    Emu86Box,
+    EmuAres,
+    EmuSameBoy,
 }
 
 impl Icon {
@@ -374,6 +378,10 @@ impl Icon {
             EmuGopher64 => "icons/emu-gopher64.svg",
             EmuEpsxe => "icons/emu-epsxe.svg",
             EmuDesmume => "icons/emu-desmume.svg",
+            EmuDosBox => "icons/emu-dosbox.svg",
+            Emu86Box => "icons/emu-86box.svg",
+            EmuAres => "icons/emu-ares.svg",
+            EmuSameBoy => "icons/emu-sameboy.svg",
         }
     }
 }

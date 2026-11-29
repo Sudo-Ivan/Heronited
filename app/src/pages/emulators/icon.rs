@@ -34,6 +34,10 @@ pub fn of_definition(definition_id: &str) -> Icon {
         "gopher64" => Icon::EmuGopher64,
         "epsxe" => Icon::EmuEpsxe,
         "desmume" => Icon::EmuDesmume,
+        "dosbox" => Icon::EmuDosBox,
+        "86box" => Icon::Emu86Box,
+        "ares" => Icon::EmuAres,
+        "sameboy" => Icon::EmuSameBoy,
         _ => Icon::SportsEsports,
     }
 }
