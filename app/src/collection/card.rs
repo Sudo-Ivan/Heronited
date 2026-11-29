@@ -122,9 +122,7 @@ pub fn card(
     let area = cats::Area { w: box_w, radius: r, scale: s.scale, unit: 1., play_room: true };
     let circles = if style == Some(CategoryStyle::Circles) { cats::circles(&s.categories, area) } else { Vec::new() };
     let corner_taken = style.is_some_and(cats::takes_top_right);
-    let show_stores = look.stores
-        && !s.stores.is_empty()
-        && (look.stores_when == CoverStoresWhen::Always || s.hovered || s.selected);
+    let show_stores = look.stores && !s.stores.is_empty() && (look.stores_when == CoverStoresWhen::Always || s.hovered || s.selected);
     let store_chip = show_stores.then(|| stores::chip(&s.stores)).flatten();
     // Each store's logo already tells the copies apart: no "⧉ 2" then.
     let copies_told = store_chip.is_some() && s.stores.len() > 1 && s.stores.len() >= vm.copies;
@@ -135,20 +133,8 @@ pub fn card(
         .and_then(|st| cats::overlay(st, &s.categories, area, show_bar_now(&s)));
     let store_overlay = store_chip.map(|c| {
         let inset = look.stores_inset;
-        let right = stores::chip_right_inset(
-            box_w,
-            inset,
-            corner_taken,
-            style,
-            s.categories.len(),
-            s.pick.is_some(),
-            copies_corner,
-        );
-        div()
-            .absolute()
-            .top(px(stores::CHIP_TOP))
-            .right(px(right))
-            .child(c)
+        let right = stores::chip_right_inset(box_w, inset, corner_taken, style, s.categories.len(), s.pick.is_some(), copies_corner);
+        div().absolute().top(px(stores::CHIP_TOP)).right(px(right)).child(c)
     });
     let copies_left = corner_taken && copies;
     let cover_img = match s.cover {

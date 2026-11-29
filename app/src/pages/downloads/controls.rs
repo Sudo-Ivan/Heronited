@@ -7,9 +7,7 @@ use heronite_i18n::tr;
 use serde_json::json;
 
 use super::DownloadsPage;
-use crate::services::downloads::speed::{
-    self, cap_option_label, cap_stored_bytes, cap_stored_mib, CAP_PRESETS_MIB,
-};
+use crate::services::downloads::speed::{self, cap_option_label, cap_stored_bytes, cap_stored_mib, CAP_PRESETS_MIB};
 use crate::theme;
 use crate::ui::controls::segmented;
 
@@ -23,7 +21,8 @@ impl DownloadsPage {
         let cap_items: Vec<(SharedString, bool)> =
             CAP_PRESETS_MIB.iter().map(|&mib| (cap_option_label(mib, unit).into(), mib == current_mib)).collect();
         let cap_shown = cap_option_label(current_mib, unit);
-        let unit_choices = [(heronite_epic::throttle::SpeedUnit::Bytes, tr!("MiB/s")), (heronite_epic::throttle::SpeedUnit::Bits, tr!("Mbit/s"))];
+        let unit_choices =
+            [(heronite_epic::throttle::SpeedUnit::Bytes, tr!("MiB/s")), (heronite_epic::throttle::SpeedUnit::Bits, tr!("Mbit/s"))];
         div()
             .flex()
             .flex_wrap()
@@ -55,17 +54,9 @@ impl DownloadsPage {
                     .child(div().text_size(px(12.)).text_color(theme::text_dim()).child(tr!("Bandwidth cap")))
                     .child(self.cap_select(cap_shown, cap_items, paths, user_home, cx)),
             )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(200.))
-                    .text_size(px(11.5))
-                    .line_height(px(16.))
-                    .text_color(theme::text_dim())
-                    .child(tr!(
-                        "The cap limits downloads Heronited fetches itself. Epic, GOG and Amazon Games still follow the worker count only."
-                    )),
-            )
+            .child(div().flex_1().min_w(px(200.)).text_size(px(11.5)).line_height(px(16.)).text_color(theme::text_dim()).child(tr!(
+                "The cap limits downloads Heronited fetches itself. Epic, GOG and Amazon Games still follow the worker count only."
+            )))
     }
 
     fn cap_select(

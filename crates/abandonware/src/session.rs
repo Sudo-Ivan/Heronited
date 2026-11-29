@@ -17,7 +17,7 @@ pub enum LoginStep {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Session {
-   #[serde(default)]
+    #[serde(default)]
     pub cookies: Jar,
     #[serde(default)]
     pub email: Option<String>,

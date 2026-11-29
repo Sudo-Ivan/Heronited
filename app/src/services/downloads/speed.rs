@@ -68,5 +68,9 @@ pub fn cap_stored_bytes(mib: u64) -> u64 {
 }
 
 pub fn cap_stored_mib(bytes_per_sec: u64) -> u64 {
-    if bytes_per_sec == 0 { 0 } else { (bytes_per_sec as f64 / MIB_BYTES as f64).round() as u64 }
+    if bytes_per_sec == 0 {
+        0
+    } else {
+        (bytes_per_sec as f64 / MIB_BYTES as f64).round() as u64
+    }
 }

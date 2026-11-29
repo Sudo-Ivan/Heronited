@@ -950,6 +950,7 @@ mod tests {
                 "Epic Games",
                 "GOG",
                 "Amazon Games",
+                "MyAbandonware",
                 "Steam",
                 "Battle.net",
                 "EA app",

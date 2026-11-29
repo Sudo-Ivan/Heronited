@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::STORE_KEY;
 use anyhow::{Context, Result};
 use heronite_data::json_store;
 use heronite_data::models::LocalMetaFile;
@@ -9,7 +10,6 @@ use heronite_data::sideload::{generate_app_name, save_game, SideloadPlatform, Si
 use heronite_data::DataPaths;
 use heronite_launch::native::{detect_executable_kind, ExecutableKind};
 use heronite_launch::SystemProbe;
-use crate::STORE_KEY;
 
 /// Adds `file` as a local game with the MyAbandonware store facet.
 pub fn add_download(paths: &DataPaths, title: &str, file: &Path, cover_url: &str) -> Result<String> {

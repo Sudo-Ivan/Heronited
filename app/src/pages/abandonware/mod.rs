@@ -54,9 +54,7 @@ impl AbandonwarePage {
         let email = new_input(window, cx, "", tr!("Email address"));
         let secret = new_input(window, cx, "", tr!("Password or 6-digit code"));
         let paths = ctx.data_paths.clone();
-        let folder = cx.new(|cx| {
-            StoreFolder::new(paths.clone(), Owner::Store(store_folders::ABANDONWARE, "MyAbandonware"), cx)
-        });
+        let folder = cx.new(|cx| StoreFolder::new(paths.clone(), Owner::Store(store_folders::ABANDONWARE, "MyAbandonware"), cx));
         cx.observe(&folder, |_, _, cx| cx.notify()).detach();
         let this = Self {
             ctx,
@@ -162,7 +160,8 @@ impl AbandonwarePage {
         let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_else(|_| ".".into());
         let global = heronite_data::game_config::load_global(&paths, &home);
         let base = store_folders::install_dir(&global, store_folders::ABANDONWARE, &home);
-        let dest = collection::download_path(&base, &slug, Path::new(&file.path).file_name().and_then(|n| n.to_str()).unwrap_or("download.bin"));
+        let dest =
+            collection::download_path(&base, &slug, Path::new(&file.path).file_name().and_then(|n| n.to_str()).unwrap_or("download.bin"));
         let cap = max_bytes_per_sec(&paths, &home);
         let mut session = self.session.clone();
         let game_page = format!("/game/{slug}");
@@ -295,10 +294,12 @@ impl AbandonwarePage {
             match self.account {
                 AccountPhase::Out => {
                     body = body.child(note(tr!("You can download without an account."))).child(
-                        button("abandonware-login", ButtonKind::Primary, tr!("Sign in with email")).on_click(cx.listener(|this, _, _, cx| {
-                            this.account = AccountPhase::Email;
-                            cx.notify();
-                        })),
+                        button("abandonware-login", ButtonKind::Primary, tr!("Sign in with email")).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.account = AccountPhase::Email;
+                                cx.notify();
+                            },
+                        )),
                     );
                 }
                 AccountPhase::Email => {
@@ -309,20 +310,18 @@ impl AbandonwarePage {
                     );
                 }
                 AccountPhase::Password => {
-                    body = body
-                        .child(note(tr!("Enter your MyAbandonware password.")))
-                        .child(self.secret.clone())
-                        .child(button("abandonware-pass", ButtonKind::Primary, tr!("Sign in")).on_click(cx.listener(|this, _, _, cx| {
+                    body = body.child(note(tr!("Enter your MyAbandonware password."))).child(self.secret.clone()).child(
+                        button("abandonware-pass", ButtonKind::Primary, tr!("Sign in")).on_click(cx.listener(|this, _, _, cx| {
                             this.submit_account(cx);
-                        })));
+                        })),
+                    );
                 }
                 AccountPhase::Code => {
-                    body = body
-                        .child(note(tr!("Enter the 6-digit code sent to your email.")))
-                        .child(self.secret.clone())
-                        .child(button("abandonware-code", ButtonKind::Primary, tr!("Sign in")).on_click(cx.listener(|this, _, _, cx| {
+                    body = body.child(note(tr!("Enter the 6-digit code sent to your email."))).child(self.secret.clone()).child(
+                        button("abandonware-code", ButtonKind::Primary, tr!("Sign in")).on_click(cx.listener(|this, _, _, cx| {
                             this.submit_account(cx);
-                        })));
+                        })),
+                    );
                 }
             }
         }
@@ -342,15 +341,12 @@ impl AbandonwarePage {
                 None => String::new(),
             };
             let platforms = hit.platforms.join(", ");
-            col = col.child(
-                list_item(
-                    None,
-                    div().child(title).child(div().text_size(px(12.)).text_color(theme::text_muted()).child(format!("{meta} {platforms}"))),
-                    button(SharedString::from(format!("abandonware-open-{i}")), ButtonKind::Glass, tr!("Open")).on_click(cx.listener(
-                        move |this, _, _, cx| this.open_game(&slug, cx),
-                    )),
-                ),
-            );
+            col = col.child(list_item(
+                None,
+                div().child(title).child(div().text_size(px(12.)).text_color(theme::text_muted()).child(format!("{meta} {platforms}"))),
+                button(SharedString::from(format!("abandonware-open-{i}")), ButtonKind::Glass, tr!("Open"))
+                    .on_click(cx.listener(move |this, _, _, cx| this.open_game(&slug, cx))),
+            ));
         }
         block(tr!("Results"), col)
     }
@@ -364,17 +360,13 @@ impl AbandonwarePage {
         for (i, file) in game.files.iter().enumerate() {
             let size = format_bytes(file.bytes);
             let detail = if file.language.is_empty() { size } else { format!("{size} \u{b7} {}", file.language) };
-            col = col.child(
-                list_item(
-                    None,
-                    div()
-                        .child(file.label.clone())
-                        .child(div().text_size(px(12.)).text_color(theme::text_muted()).child(detail)),
-                    button(SharedString::from(format!("abandonware-dl-{i}")), ButtonKind::Primary, tr!("Download"))
-                        .when(!self.downloading, |b| b.on_click(cx.listener(move |this, _, _, cx| this.start_download(i, cx))))
-                        .when(self.downloading, |b| b.opacity(0.5)),
-                ),
-            );
+            col = col.child(list_item(
+                None,
+                div().child(file.label.clone()).child(div().text_size(px(12.)).text_color(theme::text_muted()).child(detail)),
+                button(SharedString::from(format!("abandonware-dl-{i}")), ButtonKind::Primary, tr!("Download"))
+                    .when(!self.downloading, |b| b.on_click(cx.listener(move |this, _, _, cx| this.start_download(i, cx))))
+                    .when(self.downloading, |b| b.opacity(0.5)),
+            ));
         }
         Some(block(game.title.clone(), col))
     }
@@ -392,19 +384,23 @@ impl Render for AbandonwarePage {
             .gap(px(16.))
             .child(block(
                 tr!("Search"),
-                card_box().child(div().flex().gap(px(8.)).items_center().child(self.search.clone()).child(
-                    button("abandonware-search-btn", ButtonKind::Primary, tr!("Search"))
-                        .when(!self.busy, |b| b.on_click(cx.listener(|this, _, _, cx| this.run_search(cx))))
-                        .when(self.busy, |b| b.opacity(0.5)),
-                )),
+                card_box().child(
+                    div().flex().gap(px(8.)).items_center().child(self.search.clone()).child(
+                        button("abandonware-search-btn", ButtonKind::Primary, tr!("Search"))
+                            .when(!self.busy, |b| b.on_click(cx.listener(|this, _, _, cx| this.run_search(cx))))
+                            .when(self.busy, |b| b.opacity(0.5)),
+                    ),
+                ),
             ))
             .child(self.account_card(cx))
             .child(self.results_card(cx))
             .children(self.game_card(cx))
             .child(self.folder.clone())
-            .children(self.status.as_ref().map(|(t, err)| {
-                note(t.clone()).text_color(if *err { theme::danger_text() } else { theme::text_muted() })
-            }))
+            .children(
+                self.status
+                    .as_ref()
+                    .map(|(t, err)| note(t.clone()).text_color(if *err { theme::danger_text() } else { theme::text_muted() })),
+            )
             .children(self.downloading.then(|| {
                 let label = match self.download_pct {
                     Some(p) => tr!("Downloading\u{2026} {percent}%", percent = (p * 100.) as u32),
@@ -414,13 +410,7 @@ impl Render for AbandonwarePage {
             }));
         div()
             .size_full()
-            .child(stores::sheet(
-                "abandonware-page",
-                Page::Abandonware,
-                lead,
-                cx,
-                div().flex().flex_col().gap(px(16.)).child(body),
-            ))
+            .child(stores::sheet("abandonware-page", Page::Abandonware, lead, cx, div().flex().flex_col().gap(px(16.)).child(body)))
             .into_any_element()
     }
 }

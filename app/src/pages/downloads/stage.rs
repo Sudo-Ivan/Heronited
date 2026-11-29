@@ -99,9 +99,10 @@ impl DownloadsPage {
                     .gap(px(10.))
                     .child(status_pill(status, color))
                     .child(div().min_w_0().truncate().text_size(px(12.5)).text_color(theme::text_dim()).child(meta_line(cur)))
-                    .children(crate::services::downloads::speed::cap_label(dl.max_bytes_per_sec, dl.speed_unit).map(|cap| {
-                        div().text_size(px(12.)).text_color(theme::text_dim()).child(cap)
-                    })),
+                    .children(
+                        crate::services::downloads::speed::cap_label(dl.max_bytes_per_sec, dl.speed_unit)
+                            .map(|cap| div().text_size(px(12.)).text_color(theme::text_dim()).child(cap)),
+                    ),
             )
             .child(
                 div()

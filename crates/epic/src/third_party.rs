@@ -21,8 +21,8 @@ use serde_json::{json, Value};
 
 use crate::cmd::Cancel;
 use crate::ops::DownloadSettings;
-use crate::throttle::Throttle;
 use crate::progress::Progress;
+use crate::throttle::Throttle;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
@@ -156,13 +156,7 @@ const REPORT_EVERY: Duration = Duration::from_millis(500);
 
 /// Downloads `url` into `dest` (through `<dest>.part`, renamed when complete);
 /// `on_progress` gets the progress about twice a second.
-pub fn download_to(
-    url: &str,
-    dest: &Path,
-    cancel: &Cancel,
-    max_bytes_per_sec: u64,
-    on_progress: &mut dyn FnMut(Progress),
-) -> Result<()> {
+pub fn download_to(url: &str, dest: &Path, cancel: &Cancel, max_bytes_per_sec: u64, on_progress: &mut dyn FnMut(Progress)) -> Result<()> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(15)))
         .max_redirects(8)

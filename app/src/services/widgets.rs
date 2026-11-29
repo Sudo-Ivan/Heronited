@@ -65,12 +65,7 @@ pub fn capsule_fill_swatch(color: Hsla) -> Canvas<()> {
 
 /// Horizontal capsule bar: `fill_frac` is 0..=1, `None` is track only.
 pub fn capsule_bar(height: f32, track: Hsla, fill_frac: Option<f32>, fill_color: Hsla) -> Div {
-    div()
-        .relative()
-        .w_full()
-        .h(px(height))
-        .overflow_hidden()
-        .child(capsule_bar_layer(track, fill_frac, fill_color))
+    div().relative().w_full().h(px(height)).overflow_hidden().child(capsule_bar_layer(track, fill_frac, fill_color))
 }
 
 /// Thin horizontal progress bar. `percent` is 0..=100; `None` draws an empty
@@ -84,12 +79,7 @@ pub fn progress_bar(percent: Option<f32>, height: f32, color: Rgba) -> Div {
 pub fn busy_bar(id: impl Into<ElementId>, height: f32) -> AnyElement {
     let accent: Hsla = theme::accent().into();
     let track = capsule_bar(height, theme::ink_a(0.14), None, accent);
-    let sweep = div()
-        .absolute()
-        .top_0()
-        .bottom_0()
-        .w(relative(0.3))
-        .child(capsule_fill_swatch(accent));
+    let sweep = div().absolute().top_0().bottom_0().w(relative(0.3)).child(capsule_fill_swatch(accent));
     if !theme::animations() {
         return track.child(sweep.left(relative(0.35))).into_any_element();
     }

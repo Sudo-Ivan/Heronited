@@ -12,13 +12,13 @@ use heronite_i18n::tr;
 use serde_json::{json, Value};
 
 use crate::cmd::{Cancel, Legendary, Output};
-use crate::throttle::SpeedUnit;
 use crate::info::install_info;
 use crate::library;
 use crate::manager::{Job, JobResult};
 use crate::progress::{verification_percent, Progress, ProgressParser};
 use crate::queue::{DmElement, DmStatus, ElementKind};
 use crate::third_party::{self, Provider};
+use crate::throttle::SpeedUnit;
 
 /// Settings of `config.json` that change how legendary downloads.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -459,8 +459,8 @@ pub fn ensure_logged_in(data_paths: &DataPaths) -> Result<()> {
 mod tests {
     use super::*;
     use crate::cmd::testing::{fake_tool, FakeTool, Reply};
-    use crate::throttle::SpeedUnit;
     use crate::queue::InstallParams;
+    use crate::throttle::SpeedUnit;
 
     fn dl() -> DownloadSettings {
         DownloadSettings::default()

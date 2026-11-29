@@ -15,7 +15,11 @@ pub enum SpeedUnit {
 
 impl SpeedUnit {
     pub fn from_config(s: &str) -> Self {
-        if s.eq_ignore_ascii_case("bits") { Self::Bits } else { Self::Bytes }
+        if s.eq_ignore_ascii_case("bits") {
+            Self::Bits
+        } else {
+            Self::Bytes
+        }
     }
 
     pub fn as_config(self) -> &'static str {
@@ -129,13 +133,7 @@ mod tests {
 
     impl FakeClock {
         fn new() -> Self {
-            Self {
-                inner: Arc::new(FakeClockInner {
-                    start: Instant::now(),
-                    offset_ns: AtomicU64::new(0),
-                    sleeps: Mutex::new(Vec::new()),
-                }),
-            }
+            Self { inner: Arc::new(FakeClockInner { start: Instant::now(), offset_ns: AtomicU64::new(0), sleeps: Mutex::new(Vec::new()) }) }
         }
 
         fn advance(&self, d: Duration) {

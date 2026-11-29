@@ -2,8 +2,8 @@
 //! download game files the way the site expects (game page first, then the
 //! file link with the same cookies).
 
-pub mod collection;
 mod client;
+pub mod collection;
 mod cookies;
 pub mod parse;
 mod session;

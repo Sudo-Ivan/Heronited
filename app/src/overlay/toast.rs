@@ -23,8 +23,8 @@ use heronite_i18n::{tr, trn};
 use super::{window, OverlayService};
 use crate::console::kit::{self, u};
 use crate::icons::Icon;
-use crate::theme;
 use crate::services::widgets::capsule_bar_layer;
+use crate::theme;
 use crate::ui::icon;
 
 /// How long a notice stays.
@@ -458,13 +458,11 @@ impl Render for NoticeView {
                     .flex()
                     .items_center()
                     .gap(u(10.))
-                    .child(
-                        div().flex_1().h(u(6.)).child(capsule_bar_layer(
-                            theme::white_a(0.14),
-                            Some(fill),
-                            theme::console_btn_x().into(),
-                        )),
-                    )
+                    .child(div().flex_1().h(u(6.)).child(capsule_bar_layer(
+                        theme::white_a(0.14),
+                        Some(fill),
+                        theme::console_btn_x().into(),
+                    )))
                     .child(div().w(u(40.)).text_size(u(13.)).text_color(theme::text_muted()).child(format!("{v}%")))
             }));
         let lead = match (&n.image, n.achievement) {

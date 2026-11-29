@@ -7,10 +7,7 @@ use heronite_data::paths::DataPaths;
 
 /// `0` means unlimited.
 pub fn max_bytes_per_sec(paths: &DataPaths, home: &str) -> u64 {
-    game_config::load_global(paths, home)
-        .get("maxBytesPerSec")
-        .and_then(serde_json::Value::as_u64)
-        .unwrap_or(0)
+    game_config::load_global(paths, home).get("maxBytesPerSec").and_then(serde_json::Value::as_u64).unwrap_or(0)
 }
 
 /// Sleeps so the average rate does not exceed `cap_bytes_per_sec` when it is

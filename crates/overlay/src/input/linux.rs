@@ -677,10 +677,12 @@ mod tests {
         add("event16", None);
 
         let dev = class.join("event17").join("device");
-        std::fs::create_dir_all(&dev.join("device")).unwrap();
-        link_driver(&dev.join("device"), "usbhid");
-        std::fs::create_dir_all(dev.join("device/device")).unwrap();
-        link_driver(&dev.join("device/device"), "hid-playstation");
+        let generic = dev.join("device");
+        std::fs::create_dir_all(generic.as_path()).unwrap();
+        link_driver(&generic, "usbhid");
+        let real = dev.join("device/device");
+        std::fs::create_dir_all(real.as_path()).unwrap();
+        link_driver(&real, "hid-playstation");
 
         for (event, want) in [
             ("event7", true),

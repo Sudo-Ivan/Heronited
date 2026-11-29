@@ -63,7 +63,7 @@ impl AbandonwarePage {
             "search" => {
                 let initial = self.search.read(cx).text().to_string();
                 let search = self.search.clone();
-                open_osk(&mut self.layer, &tr!("Search the catalog"), &initial, window, cx, move |this, text, window, cx| {
+                open_osk(&mut self.layer, tr!("Search the catalog"), &initial, window, cx, move |this, text, window, cx| {
                     search.update(cx, |s, cx| s.set_value(text, window, cx));
                     this.run_search(cx);
                 });

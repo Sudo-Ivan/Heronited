@@ -25,8 +25,18 @@ use crate::services::steam_library::{SteamState, Summary};
 use crate::services::xbox_library::Found;
 
 /// The store pages, in the order of the list (and of LB / RB).
-pub const PAGES: [Page; 10] =
-    [Page::Steam, Page::Epic, Page::Gog, Page::Amazon, Page::Abandonware, Page::Xbox, Page::BattleNet, Page::Ea, Page::Ubisoft, Page::Rockstar];
+pub const PAGES: [Page; 10] = [
+    Page::Steam,
+    Page::Epic,
+    Page::Gog,
+    Page::Amazon,
+    Page::Abandonware,
+    Page::Xbox,
+    Page::BattleNet,
+    Page::Ea,
+    Page::Ubisoft,
+    Page::Rockstar,
+];
 
 /// The list's groups: the stores Heronited signs in to or reads, then the
 /// ones whose own program runs (under Wine on Linux).

@@ -384,9 +384,11 @@ pub fn render(d: &mut SettingsPage, window: &mut Window, cx: &mut Context<Settin
             }),
         ))
         .when(has_folder && st.compression.is_some(), |c| {
-            c.child(div().mt(px(12.)).h(px(1.)).w_full().bg(theme::row_separator())).child(
-                row(tr!("Space used"), used_details.as_deref(), div().text_size(px(14.)).text_color(theme::text_primary()).child(used)),
-            )
+            c.child(div().mt(px(12.)).h(px(1.)).w_full().bg(theme::row_separator())).child(row(
+                tr!("Space used"),
+                used_details.as_deref(),
+                div().text_size(px(14.)).text_color(theme::text_primary()).child(used),
+            ))
         });
 
     let status_line: Option<(SharedString, bool)> = if let Some(why) = &st.hotkey_refused {

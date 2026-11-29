@@ -28,10 +28,7 @@ fn agent() -> &'static ureq::Agent {
 }
 
 fn collect_headers(resp: &ureq::http::Response<ureq::Body>) -> Vec<(String, String)> {
-    resp.headers()
-        .iter()
-        .filter_map(|(k, v)| v.to_str().ok().map(|s| (k.as_str().to_string(), s.to_string())))
-        .collect()
+    resp.headers().iter().filter_map(|(k, v)| v.to_str().ok().map(|s| (k.as_str().to_string(), s.to_string()))).collect()
 }
 
 fn get(session: &mut Session, path: &str, referer: Option<&str>) -> Result<(String, Vec<(String, String)>)> {
@@ -49,7 +46,7 @@ fn get(session: &mut Session, path: &str, referer: Option<&str>) -> Result<(Stri
     session.absorb(&headers);
     let status = resp.status();
     let body = resp.into_body().with_config().limit(12 * 1024 * 1024).read_to_string()?;
-  if status == StatusCode::NOT_FOUND {
+    if status == StatusCode::NOT_FOUND {
         bail!("HTTP 404");
     }
     if !status.is_success() {
@@ -60,11 +57,7 @@ fn get(session: &mut Session, path: &str, referer: Option<&str>) -> Result<(Stri
 
 fn post_form(session: &mut Session, path: &str, fields: &[(&str, &str)], referer: &str) -> Result<(String, StatusCode)> {
     let url = format!("{BASE}{path}");
-    let body = fields
-        .iter()
-        .map(|(k, v)| format!("{}={}", urlencoding_pair(k), urlencoding_pair(v)))
-        .collect::<Vec<_>>()
-        .join("&");
+    let body = fields.iter().map(|(k, v)| format!("{}={}", urlencoding_pair(k), urlencoding_pair(v))).collect::<Vec<_>>().join("&");
     let resp = agent()
         .post(&url)
         .header("Content-Type", "application/x-www-form-urlencoded")
@@ -128,12 +121,7 @@ fn typesense_key() -> Result<Option<String>> {
         .and_then(|s| s.split("value=\"").nth(1))
         .and_then(|s| s.split('"').next())
         .map(str::to_string)
-        .or_else(|| {
-            html.split("keysUrl")
-                .nth(1)
-                .and_then(|s| s.split('\"').nth(1))
-                .map(str::to_string)
-        });
+        .or_else(|| html.split("keysUrl").nth(1).and_then(|s| s.split('\"').nth(1)).map(str::to_string));
     *guard = key.clone();
     Ok(key)
 }
@@ -176,16 +164,18 @@ fn search_typesense(query: &str, key: &str) -> Result<Vec<Hit>> {
 
 fn parse_typesense(text: &str) -> Result<Vec<Hit>> {
     let v: serde_json::Value = serde_json::from_str(text)?;
-    let hits = v
-        .pointer("/results/0/hits")
-        .and_then(serde_json::Value::as_array)
-        .cloned()
-        .unwrap_or_default();
+    let hits = v.pointer("/results/0/hits").and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
     let mut out = Vec::new();
     for h in hits {
         let doc = h.get("document").unwrap_or(&h);
         let title = doc.get("name").or_else(|| doc.get("title")).and_then(serde_json::Value::as_str).unwrap_or("").to_string();
-        let slug = doc.get("slug").or_else(|| doc.get("url")).and_then(serde_json::Value::as_str).unwrap_or("").trim_start_matches("/game/").to_string();
+        let slug = doc
+            .get("slug")
+            .or_else(|| doc.get("url"))
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("")
+            .trim_start_matches("/game/")
+            .to_string();
         if title.is_empty() || slug.is_empty() {
             continue;
         }
@@ -231,26 +221,22 @@ pub fn game(slug: &str) -> Result<Game> {
 }
 
 pub fn login_email(session: &mut Session, email: &str) -> Result<LoginStep> {
-        let (login_html, _) = get(session, "/login", None)?;
-        let token = csrf_token(&login_html).context("login page had no token")?;
-        let mut fields: Vec<(&str, &str)> = vec![("_token", &token), ("email", email.trim())];
-        let mut owned = Vec::new();
-        for (k, v) in honeypot_fields(&login_html) {
-            owned.push((k, v));
-        }
-        for (k, v) in &owned {
-            fields.push((k.as_str(), v.as_str()));
-        }
-        let referer = format!("{BASE}/login");
-        let (next_html, _) = post_form(session, "/login/email", &fields, &referer)?;
-        session.email = Some(email.trim().to_string());
-        let step = if next_html.contains("6-digit") || next_html.contains("6 digit") {
-            LoginStep::Code
-        } else {
-            LoginStep::Password
-        };
-        Ok(step)
+    let (login_html, _) = get(session, "/login", None)?;
+    let token = csrf_token(&login_html).context("login page had no token")?;
+    let mut fields: Vec<(&str, &str)> = vec![("_token", &token), ("email", email.trim())];
+    let mut owned = Vec::new();
+    for (k, v) in honeypot_fields(&login_html) {
+        owned.push((k, v));
     }
+    for (k, v) in &owned {
+        fields.push((k.as_str(), v.as_str()));
+    }
+    let referer = format!("{BASE}/login");
+    let (next_html, _) = post_form(session, "/login/email", &fields, &referer)?;
+    session.email = Some(email.trim().to_string());
+    let step = if next_html.contains("6-digit") || next_html.contains("6 digit") { LoginStep::Code } else { LoginStep::Password };
+    Ok(step)
+}
 
 pub fn login_password(session: &mut Session, password: &str) -> Result<()> {
     finish_login(session, "/login/password", "password", password)
@@ -297,19 +283,11 @@ pub fn download(
     cap_bytes_per_sec: u64,
     progress: &dyn Fn(DownloadProgress),
 ) -> Result<()> {
-    let referer = if game_page_url.starts_with("http") {
-        game_page_url.to_string()
-    } else {
-        format!("{BASE}{game_page_url}")
-    };
+    let referer = if game_page_url.starts_with("http") { game_page_url.to_string() } else { format!("{BASE}{game_page_url}") };
     let page_path = game_page_url.trim_start_matches(BASE);
     get(session, page_path, None).context("opening the game page before the download")?;
 
-    let file_url = if file_path.starts_with("http") {
-        file_path.to_string()
-    } else {
-        format!("{BASE}{file_path}")
-    };
+    let file_url = if file_path.starts_with("http") { file_path.to_string() } else { format!("{BASE}{file_path}") };
     let mut req = agent().get(&file_url);
     if !session.cookie_header().is_empty() {
         req = req.header("Cookie", session.cookie_header());
@@ -321,17 +299,9 @@ pub fn download(
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let total = resp
-        .headers()
-        .get("content-length")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.parse().ok())
-        .filter(|n| *n > 0);
+    let total = resp.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse().ok()).filter(|n| *n > 0);
     let name = content_filename(&resp).unwrap_or_else(|| {
-        Path::new(file_path)
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "download.bin".into())
+        Path::new(file_path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "download.bin".into())
     });
     let target = if dest.is_dir() { dest.join(name) } else { dest.to_path_buf() };
     let part = target.with_extension("part");
@@ -393,11 +363,7 @@ mod tests {
                 let path = line.split_whitespace().nth(1).unwrap_or("/");
                 hits_c.lock().unwrap().push(path.to_string());
                 let n = order_c.fetch_add(1, Ordering::SeqCst);
-                let body: &[u8] = if n == 0 {
-                    b"<html><h1 class=\"game-intro__title\">T</h1></html>"
-                } else {
-                    b"data"
-                };
+                let body: &[u8] = if n == 0 { b"<html><h1 class=\"game-intro__title\">T</h1></html>" } else { b"data" };
                 let resp = format!(
                     "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nContent-Disposition: attachment; filename=\"f.bin\"\r\n\r\n",
                     body.len()

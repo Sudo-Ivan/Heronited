@@ -7,8 +7,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use heronite_data::appearance::{
     Accent, Appearance, BackgroundSource, CategoryStyle, Corners, CoverFit, CoverHover, CoverLabel, CoverStoresWhen, Density, FontChoice,
-    HomeBackground,
-    Motion, Section, StartView, Theme,
+    HomeBackground, Motion, Section, StartView, Theme,
 };
 use heronite_i18n::tr;
 
@@ -411,8 +410,12 @@ pub(super) fn cover_rows(d: &SettingsPage, cx: &mut Context<SettingsPage>) -> Ve
     // Its options show while it is on.
     let store_options = if stores {
         vec![
-            row(tr!("When to show"), None, choice("cover-stores-when", &cover_stores_when_items(), stores_when, cx, |a, v| a.cover_stores_when = v))
-                .into_any_element(),
+            row(
+                tr!("When to show"),
+                None,
+                choice("cover-stores-when", &cover_stores_when_items(), stores_when, cx, |a, v| a.cover_stores_when = v),
+            )
+            .into_any_element(),
             toggle_row(
                 "cover-stores-all",
                 tr!("Show every store a game is in"),
