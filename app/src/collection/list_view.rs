@@ -511,6 +511,7 @@ fn card_look() -> card::CardLook {
         caption: !matches!(a.cover_label, CoverLabel::Title | CoverLabel::Nothing),
         categories: a.cover_categories.then_some(a.category_style),
         stores: a.cover_stores,
+        stores_when: a.cover_stores_when,
         stores_inset: 6.,
     }
 }

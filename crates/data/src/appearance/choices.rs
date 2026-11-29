@@ -170,6 +170,16 @@ choice! {
 }
 
 choice! {
+    /// With [`super::Appearance::cover_stores`]: when the store icons show on
+    /// a cover.
+    CoverStoresWhen {
+        Always = "always",
+        /// While the pointer is over the card, or it is selected.
+        Hover = "hover",
+    } default Always
+}
+
+choice! {
     /// How a cover fills its place in the grid and the Focus view.
     CoverFit {
         /// Cropped to the Cover aspect, filling the place.
@@ -408,6 +418,11 @@ mod tests {
         assert_eq!(CoverLabel::parse("lastPlayed"), Some(CoverLabel::LastPlayed));
         assert_eq!(Motion::parse("slow"), None);
         assert_eq!(Theme::parse("auto"), None);
+        for w in CoverStoresWhen::ALL {
+            assert_eq!(CoverStoresWhen::parse(w.as_str()), Some(*w));
+        }
+        assert_eq!(CoverStoresWhen::default(), CoverStoresWhen::Always);
+        assert_eq!(CoverStoresWhen::parse("bogus"), None);
     }
 
     #[test]

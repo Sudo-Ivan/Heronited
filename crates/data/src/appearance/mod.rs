@@ -234,6 +234,8 @@ pub struct Appearance {
     /// The icon of the store each game comes from on its cover (off by
     /// default): every store when the card stands for several copies.
     pub cover_stores: bool,
+    /// With `cover_stores`: when the store icon shows on each cover.
+    pub cover_stores_when: CoverStoresWhen,
     /// With `cover_stores`: a card standing for several copies shows each
     /// copy's store (else only its own).
     pub cover_stores_all: bool,
@@ -291,6 +293,7 @@ impl Appearance {
         cover_categories: false,
         category_style: CategoryStyle::DEFAULT,
         cover_stores: false,
+        cover_stores_when: CoverStoresWhen::DEFAULT,
         cover_stores_all: true,
         cover_stores_hide_grouped: false,
         background: BackgroundSource::DEFAULT,
@@ -399,6 +402,7 @@ impl Appearance {
             cover_categories: flag("coverCategories", d.cover_categories),
             category_style: name("categoryStyle").and_then(CategoryStyle::parse).unwrap_or_default(),
             cover_stores: flag("coverStores", d.cover_stores),
+            cover_stores_when: name("coverStoresWhen").and_then(CoverStoresWhen::parse).unwrap_or(d.cover_stores_when),
             cover_stores_all: flag("coverStoresAll", d.cover_stores_all),
             cover_stores_hide_grouped: flag("coverStoresHideGrouped", d.cover_stores_hide_grouped),
             background: name("background").and_then(BackgroundSource::parse).unwrap_or_default(),
@@ -442,6 +446,7 @@ impl Appearance {
             "coverCategories": self.cover_categories,
             "categoryStyle": self.category_style.as_str(),
             "coverStores": self.cover_stores,
+            "coverStoresWhen": self.cover_stores_when.as_str(),
             "coverStoresAll": self.cover_stores_all,
             "coverStoresHideGrouped": self.cover_stores_hide_grouped,
             "background": self.background.as_str(),
@@ -566,6 +571,7 @@ mod tests {
             cover_categories: true,
             category_style: CategoryStyle::Bookmarks,
             cover_stores: true,
+            cover_stores_when: CoverStoresWhen::Hover,
             cover_stores_all: false,
             cover_stores_hide_grouped: true,
             background: BackgroundSource::Screenshot,
@@ -600,6 +606,7 @@ mod tests {
         assert_eq!(on_disk["coverLabel"], "lastPlayed");
         assert_eq!(on_disk["coverFit"], "whole");
         assert_eq!(on_disk["coverStores"], true);
+        assert_eq!(on_disk["coverStoresWhen"], "hover");
         assert_eq!(on_disk["coverStoresAll"], false);
         assert_eq!(on_disk["coverStoresHideGrouped"], true);
         assert_eq!(on_disk["sections"][0], "related");

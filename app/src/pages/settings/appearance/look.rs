@@ -6,7 +6,8 @@ use gpui_kit::component::slider::Slider;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use heronite_data::appearance::{
-    Accent, Appearance, BackgroundSource, CategoryStyle, Corners, CoverFit, CoverHover, CoverLabel, Density, FontChoice, HomeBackground,
+    Accent, Appearance, BackgroundSource, CategoryStyle, Corners, CoverFit, CoverHover, CoverLabel, CoverStoresWhen, Density, FontChoice,
+    HomeBackground,
     Motion, Section, StartView, Theme,
 };
 use heronite_i18n::tr;
@@ -83,6 +84,10 @@ pub(super) fn fit_row(d: &SettingsPage, cx: &mut Context<SettingsPage>) -> AnyEl
 
 pub(super) fn hover_items() -> [(CoverHover, &'static str); 3] {
     [(CoverHover::Nothing, tr!("Nothing")), (CoverHover::Lift, tr!("Lift")), (CoverHover::Glow, tr!("Glow"))]
+}
+
+pub(super) fn cover_stores_when_items() -> [(CoverStoresWhen, &'static str); 2] {
+    [(CoverStoresWhen::Always, tr!("Always")), (CoverStoresWhen::Hover, tr!("When hovering"))]
 }
 
 pub(super) fn motion_items() -> [(Motion, &'static str); 3] {
@@ -401,10 +406,13 @@ pub(super) fn cover_rows(d: &SettingsPage, cx: &mut Context<SettingsPage>) -> Ve
     );
     let badges = a.cover_badges;
     let stores = a.cover_stores;
+    let stores_when = a.cover_stores_when;
     let (stores_all, hide_grouped) = (a.cover_stores_all, a.cover_stores_hide_grouped);
     // Its options show while it is on.
     let store_options = if stores {
         vec![
+            row(tr!("When to show"), None, choice("cover-stores-when", &cover_stores_when_items(), stores_when, cx, |a, v| a.cover_stores_when = v))
+                .into_any_element(),
             toggle_row(
                 "cover-stores-all",
                 tr!("Show every store a game is in"),
@@ -440,7 +448,7 @@ pub(super) fn cover_rows(d: &SettingsPage, cx: &mut Context<SettingsPage>) -> Ve
             toggle_row(
                 "cover-stores",
                 tr!("Store icon"),
-                Some(tr!("The logo of the store each game comes from, at the bottom-left of its cover.")),
+                Some(tr!("The logo of the store each game comes from, at the top-right of its cover.")),
                 stores,
             )
             .on_click(cx.listener(move |d, _, _, cx| set_look(d, cx, |a| a.cover_stores = !stores)))

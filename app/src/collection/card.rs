@@ -9,7 +9,7 @@ use std::time::Duration;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-use heronite_data::appearance::{CategoryStyle, CoverHover};
+use heronite_data::appearance::{CategoryStyle, CoverHover, CoverStoresWhen};
 
 use super::category_badges::{self as cats, CategoryBadge};
 use super::store_badges as stores;
@@ -31,9 +31,11 @@ pub(super) struct CardLook {
     pub caption: bool,
     /// How the game's categories show; `None` while they are off.
     pub categories: Option<CategoryStyle>,
-    /// The logos of the game's stores at the bottom-left of the cover.
+    /// The logos of the game's stores at the top-right of the cover.
     pub stores: bool,
-    /// How far their chip sits from the cover's left and bottom edges, px:
+    /// With [`CardLook::stores`]: when the chip shows.
+    pub stores_when: CoverStoresWhen,
+    /// How far their chip sits from the cover's top and right edges, px:
     /// closer on the Focus view's small covers.
     pub stores_inset: f32,
 }
@@ -120,29 +122,34 @@ pub fn card(
     let area = cats::Area { w: box_w, radius: r, scale: s.scale, unit: 1., play_room: true };
     let circles = if style == Some(CategoryStyle::Circles) { cats::circles(&s.categories, area) } else { Vec::new() };
     let corner_taken = style.is_some_and(cats::takes_top_right);
-    // The stores' chip sits at the bottom-left: first in the row of the
-    // tags, over the strip while it shows, gone while an install's progress
-    // takes the bottom of the cover.
-    let installing = s.epic.as_ref().is_some_and(|e| !e.label.is_empty());
-    let store_chip = if installing { None } else { stores::chip(&s.stores) };
+    let show_stores = look.stores
+        && !s.stores.is_empty()
+        && (look.stores_when == CoverStoresWhen::Always || s.hovered || s.selected);
+    let store_chip = show_stores.then(|| stores::chip(&s.stores)).flatten();
     // Each store's logo already tells the copies apart: no "⧉ 2" then.
     let copies_told = store_chip.is_some() && s.stores.len() > 1 && s.stores.len() >= vm.copies;
-    let (category_overlay, store_overlay) = match (style, store_chip) {
-        (Some(CategoryStyle::Tags), Some(chip)) => (Some(cats::tags_after(&s.categories, area, chip).into_any_element()), None),
-        (_, chip) => {
-            let over_band = style == Some(CategoryStyle::Band) && !show_bar_now(&s);
-            (
-                style
-                    .filter(|st| *st != CategoryStyle::Circles && !(s.pick.is_some() && cats::takes_top_right(*st)))
-                    .and_then(|st| cats::overlay(st, &s.categories, area, show_bar_now(&s))),
-                chip.map(|c| {
-                    let inset = look.stores_inset;
-                    div().absolute().left(px(inset)).bottom(px(if over_band { 20. + inset } else { inset })).child(c)
-                }),
-            )
-        }
-    };
     let copies = vm.copies > 1 && s.pick.is_none() && !copies_told;
+    let copies_corner = copies && !corner_taken;
+    let category_overlay = style
+        .filter(|st| *st != CategoryStyle::Circles && !(s.pick.is_some() && cats::takes_top_right(*st)))
+        .and_then(|st| cats::overlay(st, &s.categories, area, show_bar_now(&s)));
+    let store_overlay = store_chip.map(|c| {
+        let inset = look.stores_inset;
+        let right = stores::chip_right_inset(
+            box_w,
+            inset,
+            corner_taken,
+            style,
+            s.categories.len(),
+            s.pick.is_some(),
+            copies_corner,
+        );
+        div()
+            .absolute()
+            .top(px(stores::CHIP_TOP))
+            .right(px(right))
+            .child(c)
+    });
     let copies_left = corner_taken && copies;
     let cover_img = match s.cover {
         Some(src) => {

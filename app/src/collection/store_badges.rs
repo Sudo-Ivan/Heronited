@@ -1,10 +1,11 @@
 //! The stores a game comes from on its cover (Settings → Appearance →
 //! Covers → Store icon): their logos in one small dark chip at the
-//! bottom-left, the look of the "Hidden" and copies badges. A ROM shows its
+//! top-right, the look of the "Hidden" and copies badges. A ROM shows its
 //! emulator's icon instead.
 
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use heronite_data::appearance::CategoryStyle;
 use heronite_data::collection::FacetKind;
 use heronite_data::CollectionGame;
 use heronite_emulation::catalog::guess_definition_id;
@@ -26,6 +27,7 @@ pub fn store_icon(store: &str) -> Option<Icon> {
         "Epic Games" => Icon::BrandEpicGames,
         "GOG" => Icon::BrandGog,
         "Amazon Games" => Icon::BrandAmazon,
+        "MyAbandonware" => Icon::BrandAbandonware,
         "Battle.net" => Icon::BrandBattleNet,
         "EA app" => Icon::BrandEa,
         "Ubisoft Connect" => Icon::BrandUbisoft,
@@ -82,8 +84,55 @@ fn shown(stores: &[Icon]) -> (&[Icon], Option<usize>) {
     }
 }
 
-/// The chip with the logos of `stores`, not placed (the tags of the
-/// categories take it in their row); `None` without any.
+/// How far from the cover's top edge the store chip sits, px (same as the
+/// selection tick and the copies badge).
+pub const CHIP_TOP: f32 = 6.;
+
+/// Width a category style that takes the top-right leaves free for badges
+/// beside it, design px.
+pub fn category_top_right_reserve(cover_w: f32, style: CategoryStyle, cat_count: usize) -> f32 {
+    match style {
+        CategoryStyle::Corner => (cover_w * 0.32).clamp(36., 52.),
+        CategoryStyle::Ribbon => {
+            let s = (cover_w * 0.5).clamp(52., 84.);
+            s * 0.35
+        }
+        CategoryStyle::Bookmarks => {
+            let shown = if cat_count <= 3 { cat_count } else { 2 };
+            let extra = usize::from(cat_count > shown);
+            8. + (shown + extra) as f32 * 21.
+        }
+        _ => 0.,
+    }
+}
+
+/// How far the store chip's right edge sits from the cover's right, px.
+/// `corner_taken`: a folded corner, ribbon or bookmarks owns the corner;
+/// `pick`: the selection tick is in the top-right; `copies_corner`: the
+/// copies badge is there too.
+pub fn chip_right_inset(
+    cover_w: f32,
+    base_inset: f32,
+    corner_taken: bool,
+    style: Option<CategoryStyle>,
+    cat_count: usize,
+    pick: bool,
+    copies_corner: bool,
+) -> f32 {
+    let mut right = base_inset;
+    if corner_taken {
+        let reserve = style.map(|st| category_top_right_reserve(cover_w, st, cat_count)).unwrap_or(0.);
+        right = right.max(base_inset + reserve);
+    }
+    if pick {
+        right = right.max(base_inset + 28.);
+    } else if copies_corner {
+        right = right.max(base_inset + 48.);
+    }
+    right
+}
+
+/// The chip with the logos of `stores`, not placed; `None` without any.
 pub fn chip(stores: &[Icon]) -> Option<Div> {
     if stores.is_empty() {
         return None;
@@ -113,14 +162,16 @@ pub fn chip(stores: &[Icon]) -> Option<Div> {
 
 #[cfg(test)]
 mod tests {
-    use super::{emulator_definition, once_each, shown, store_icon};
+    use super::{category_top_right_reserve, chip_right_inset, emulator_definition, once_each, shown, store_icon};
     use crate::icons::Icon;
+    use heronite_data::appearance::CategoryStyle;
 
     #[test]
     fn stores_with_a_logo_get_it_and_the_others_none() {
         assert_eq!(store_icon("Steam"), Some(Icon::BrandSteam));
         assert_eq!(store_icon("Steam Family"), Some(Icon::BrandSteam));
         assert_eq!(store_icon("Epic Games"), Some(Icon::BrandEpicGames));
+        assert_eq!(store_icon("MyAbandonware"), Some(Icon::BrandAbandonware));
         assert_eq!(store_icon("Ubisoft Connect"), Some(Icon::BrandUbisoft));
         assert_eq!(store_icon("Lutris"), None);
         assert_eq!(store_icon("Xbox"), None);
@@ -145,5 +196,12 @@ mod tests {
         assert_eq!(shown(&three), (&three[..], None));
         let four = [Icon::BrandSteam, Icon::BrandGog, Icon::BrandEa, Icon::BrandAmazon];
         assert_eq!(shown(&four), (&four[..2], Some(2)));
+    }
+
+    #[test]
+    fn chip_right_inset_gives_room_for_the_tick_and_the_corner() {
+        assert_eq!(chip_right_inset(120., 6., false, None, 0, true, false), 34.);
+        let corner = category_top_right_reserve(120., CategoryStyle::Corner, 1);
+        assert!(chip_right_inset(120., 6., true, Some(CategoryStyle::Corner), 1, false, false) >= 6. + corner);
     }
 }

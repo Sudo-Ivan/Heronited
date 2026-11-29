@@ -13,7 +13,7 @@ use gpui_kit::component::slider::{Slider, SliderEvent, SliderState, SliderValue}
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use heronite_data::appearance::{
-    Appearance, BackgroundSource, Corners, CoverFit, CoverHover, Density, InterfaceMode, Section, INTERFACE_BLUR_RANGE,
+    Appearance, BackgroundSource, Corners, CoverFit, CoverHover, CoverStoresWhen, Density, InterfaceMode, Section, INTERFACE_BLUR_RANGE,
     INTERFACE_BLUR_STEP, INTERFACE_OPACITY_RANGE,
 };
 use heronite_data::models::BackgroundSettings;
@@ -426,6 +426,7 @@ impl CollectionView {
         let corners = [(Corners::Square, tr!("Square")), (Corners::Soft, tr!("Soft")), (Corners::Round, tr!("Round"))];
         let density = [(Density::Comfortable, tr!("Comfortable")), (Density::Compact, tr!("Compact"))];
         let hover = [(CoverHover::Nothing, tr!("Nothing")), (CoverHover::Lift, tr!("Lift")), (CoverHover::Glow, tr!("Glow"))];
+        let stores_when = [(CoverStoresWhen::Always, tr!("Always")), (CoverStoresWhen::Hover, tr!("When hovering"))];
         let fit = [(CoverFit::Crop, tr!("Crop")), (CoverFit::Whole, tr!("Whole cover"))];
         div()
             .flex()
@@ -462,10 +463,24 @@ impl CollectionView {
                     .on_click(cx.listener(|this, _, _, cx| this.set_look(|a| a.cover_badges = !a.cover_badges, cx))),
             )
             .child(
-                option_row(tr!("Store icon"), toggle("cover-stores-sw", a.cover_stores, false))
-                    .id("cover-stores")
-                    .cursor_pointer()
-                    .on_click(cx.listener(|this, _, _, cx| this.set_look(|a| a.cover_stores = !a.cover_stores, cx))),
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .child(
+                        option_row(tr!("Store icon"), toggle("cover-stores-sw", a.cover_stores, false))
+                            .id("cover-stores")
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| this.set_look(|a| a.cover_stores = !a.cover_stores, cx))),
+                    )
+                    .when(a.cover_stores, |d| {
+                        d.child(option_row(
+                            tr!("When to show"),
+                            segments("cover-stores-when", &stores_when, a.cover_stores_when, false, cx, |this, v, cx| {
+                                this.set_look(|a| a.cover_stores_when = v, cx)
+                            }),
+                        ))
+                    }),
             )
             // The style is picked in Settings → Appearance (it shows them all).
             .child(
@@ -763,7 +778,8 @@ impl CollectionView {
             && a.cover_hover == d.cover_hover
             && a.cover_badges == d.cover_badges
             && a.cover_categories == d.cover_categories
-            && a.cover_stores == d.cover_stores;
+            && a.cover_stores == d.cover_stores
+            && a.cover_stores_when == d.cover_stores_when;
         let bg = BackgroundSettings::default();
         let near = |v: f32, d: f64| (v - d as f32).abs() < 0.5;
         let background = self.stage_enabled == bg.enabled
@@ -819,6 +835,7 @@ impl CollectionView {
                 a.cover_fit = d.cover_fit;
                 a.cover_categories = d.cover_categories;
                 a.cover_stores = d.cover_stores;
+                a.cover_stores_when = d.cover_stores_when;
                 (a.background, a.collection_opacity) = (d.background, d.collection_opacity);
                 (a.interface_mode, a.interface_opacity, a.interface_blur) = (d.interface_mode, d.interface_opacity, d.interface_blur);
                 if !grid {
