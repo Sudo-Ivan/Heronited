@@ -1,0 +1,1 @@
+{"id":"v","project_id":"p","name":"Sodium 1","version_number":"1.0","game_versions":["1.21.4"],"loaders":["fabric"],"dependencies":[{"project_id":"dep","dependency_type":"required"}],"files":[{"url":"https://cdn.modrinth.com/data/p/versions/v/file.jar","filename":"file.jar","primary":true,"size":2,"hashes":{"sha512":"abc","sha1":"def"}}]}

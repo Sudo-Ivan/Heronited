@@ -38,7 +38,6 @@
   "Nexus Mods API key": "Chave de API do Nexus Mods",
   "Nexus Mods account": "Conta do Nexus Mods",
   "Nexus Mods account, mod links, applying mods": "Conta do Nexus Mods, links de mods, aplicação dos mods",
-  "Nexus Mods asks for your personal API key to download mods and look for their updates. It stays on this computer.": "O Nexus Mods pede sua chave de API pessoal para baixar mods e procurar atualizações. Ela fica só neste computador.",
   "Nexus Mods did not accept the key: {error}": "O Nexus Mods não aceitou a chave: {error}",
   "Nexus Mods mod {id}": "Mod {id} do Nexus Mods",
   "Nexus Mods shows its \"Mod manager download\" button only when your preferences on the site allow it.": "O Nexus Mods só mostra o botão \"Mod manager download\" quando suas preferências no site permitem.",
@@ -84,5 +83,9 @@
   "{name} was installed, but its files don't match the game's folders. Check the mod's instructions; you can open its folder from the list.": "{name} foi instalado, mas os arquivos não combinam com as pastas do jogo. Veja as instruções do mod; dá para abrir a pasta dele pela lista.",
   "Install 7-Zip to install mods": "Instale o 7-Zip para instalar mods",
   "Install the 7zip package (p7zip on some distributions) with your package manager.": "Instale o pacote 7zip (p7zip em algumas distribuições) pelo seu gerenciador de pacotes.",
-  "Most Nexus Mods files are .7z or .rar archives, and this computer has no program that opens {kinds} files: mods would download and then fail to install. Install 7-Zip, then press Look again.": "A maioria dos arquivos da Nexus Mods vem em .7z ou .rar, e este computador não tem nenhum programa que abra arquivos {kinds}: os mods seriam baixados e depois falhariam ao instalar. Instale o 7-Zip e depois clique em Procurar de novo."
+  "Most Nexus Mods files are .7z or .rar archives, and this computer has no program that opens {kinds} files: mods would download and then fail to install. Install 7-Zip, then press Look again.": "A maioria dos arquivos da Nexus Mods vem em .7z ou .rar, e este computador não tem nenhum programa que abra arquivos {kinds}: os mods seriam baixados e depois falhariam ao instalar. Instale o 7-Zip e depois clique em Procurar de novo.",
+  "Sign in with Nexus Mods": "Entrar com o Nexus Mods",
+  "Waiting for Nexus Mods…": "Esperando o Nexus Mods…",
+  "Cancel Nexus Mods sign-in": "Cancelar login do Nexus Mods",
+  "Connect with Nexus Mods to download mods and look for their updates. Sign in or paste your personal API key. It stays on this computer.": "Conecte-se ao Nexus Mods para baixar mods e procurar atualizações. Entre ou cole sua chave de API pessoal. Ela fica neste computador."
 }

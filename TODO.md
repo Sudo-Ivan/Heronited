@@ -7,16 +7,18 @@ Planned work for Heronited, roughly in the order I want to do it. Nothing here i
 Mods already work per game with a fuse-overlayfs layer stack and Nexus Mods links (see [docs/MODS.md](docs/MODS.md)).
 
 - [ ] Steam Workshop: browse, subscribe and install items for Steam games, mounted through the same mod layers
-- [ ] Minecraft mods and modpacks (Modrinth and CurseForge), per instance
+- [x] Minecraft mods and modpacks (Modrinth, CurseForge, Technic), per instance ([docs/MINECRAFT.md](docs/MINECRAFT.md))
 - [ ] Mod sources beyond Nexus Mods, behind one interface so more can be added
 
 ## Minecraft
 
-- [ ] Minecraft as a game type with instances, Java runtime selection and version management
-- [ ] Offline accounts (local username, no sign in)
-- [ ] Official Microsoft account sign in
-- [ ] Third-party auth servers: Ely.by, Drasl and similar Yggdrasil servers
-- [ ] Import accounts and instances from Prism-style launchers such as FreesmLauncher
+- [x] Minecraft as a game type with instances, Java runtime selection and version management
+- [x] Offline accounts (local username, no sign in)
+- [x] Official Microsoft account sign in
+- [x] Third-party auth servers: Ely.by, Drasl and similar Yggdrasil servers
+- [x] Import instances from Prism-style launchers such as FreesmLauncher
+- [ ] Import accounts from Prism-style launchers
+- [ ] Minecraft follow-ups: server SRV lookup, update checks for resource packs and shaders, pack version picker, saves server backups before launch
 
 ## Self-hosted game libraries
 

@@ -1,0 +1,69 @@
+{
+  "id": "1.21.4",
+  "type": "release",
+  "releaseTime": "2024-12-03T10:22:39+00:00",
+  "mainClass": "net.minecraft.client.main.Main",
+  "arguments": {
+    "game": [
+      "--username",
+      "${auth_player_name}",
+      {
+        "rules": [{"action": "allow", "features": {"is_quick_play_singleplayer": true}}],
+        "value": ["--quickPlaySingleplayer", "${quickPlaySingleplayer}"]
+      }
+    ],
+    "jvm": [
+      "-Djava.library.path=${natives_directory}",
+      "-cp",
+      "${classpath}"
+    ]
+  },
+  "libraries": [
+    {
+      "name": "com.example:core:1.0",
+      "downloads": {
+        "artifact": {
+          "path": "com/example/core/1.0/core-1.0.jar",
+          "url": "https://libraries.example/core.jar",
+          "sha1": "abc",
+          "size": 10
+        }
+      }
+    },
+    {
+      "name": "com.example:native:1.0:natives-linux",
+      "rules": [{"action": "allow", "os": {"name": "linux", "arch": "x64"}}],
+      "downloads": {
+        "artifact": {
+          "path": "com/example/native/1.0/native-1.0-natives-linux.jar",
+          "url": "https://libraries.example/native-linux.jar",
+          "sha1": "def",
+          "size": 10
+        }
+      }
+    }
+  ],
+  "assetIndex": {
+    "id": "17",
+    "sha1": "aaa",
+    "size": 100,
+    "totalSize": 1000,
+    "url": "https://piston-meta.mojang.com/v1/packages/aaa/17.json"
+  },
+  "downloads": {
+    "client": {
+      "path": "",
+      "url": "https://piston-data.mojang.com/v1/objects/client/client.jar",
+      "sha1": "ccc",
+      "size": 100
+    }
+  },
+  "javaVersion": {"component": "java-runtime-delta", "majorVersion": 21},
+  "logging": {
+    "client": {
+      "argument": "-Dlog4j.configurationFile=${path}",
+      "file": {"id": "client-1.12.xml", "url": "https://launcher.mojang.com/client.xml", "sha1": "ddd", "size": 20},
+      "type": "log4j2-xml"
+    }
+  }
+}

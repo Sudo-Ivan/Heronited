@@ -75,6 +75,7 @@ fn runs_through_wine(g: &heronite_data::library::CollectionGame) -> bool {
                     | heronite_data::launchers::LAUNCH_KIND
                     | heronite_data::clients::LAUNCH_KIND
                     | heronite_data::xbox::LAUNCH_KIND
+                    | heronite_data::minecraft::LAUNCH_KIND
             )
         )
 }

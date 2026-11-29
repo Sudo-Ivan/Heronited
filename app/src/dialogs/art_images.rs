@@ -8,7 +8,7 @@ use std::sync::Arc;
 use futures::StreamExt;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use heronite_data::DataPaths;
+use heronite_data::{AppPaths, DataPaths};
 use heronite_images::{ImageRef, Variant};
 use heronite_metadata::picture_size::resolution_label;
 use heronite_metadata::{MetadataService, WebImage};
@@ -23,7 +23,12 @@ pub struct DialogImages {
 
 impl DialogImages {
     pub fn new(ctx: &DialogCtx, cx: &mut Context<Self>) -> Self {
-        let (store, mut rx) = ImageStore::new(ctx.data_paths.images_cache_dir(), &ctx.app);
+        Self::new_parts(&ctx.data_paths, &ctx.app, cx)
+    }
+
+    /// An image store for a page, which has the same paths as a dialog but no `DialogCtx`.
+    pub fn new_parts(data_paths: &DataPaths, app: &AppPaths, cx: &mut Context<Self>) -> Self {
+        let (store, mut rx) = ImageStore::new(data_paths.images_cache_dir(), app);
         cx.spawn(async move |this, cx| {
             while let Some(first) = rx.next().await {
                 let mut batch = vec![first];

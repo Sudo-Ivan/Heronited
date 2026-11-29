@@ -85,7 +85,13 @@ pub(super) fn on_event(cx: &mut App, ev: LaunchEvent) {
     // launch's progress until then. Needs the tray to come back from. Console
     // mode's launch screen keeps it until the game's window is up, so the
     // desktop never shows in between ([`hide_after_cover`]).
-    if started && settings.minimize_on_launch {
+    let minecraft_hides = if let LaunchEvent::Running { app_name, .. } = &ev {
+        heronite_minecraft::collection::instance_id(app_name).is_some()
+            && !heronite_data::minecraft::MinecraftPrefs::load(&hub.0.borrow().data_paths).keep_launcher_open
+    } else {
+        false
+    };
+    if started && (settings.minimize_on_launch || minecraft_hides) {
         if crate::collection::launch_screen_covers(cx) {
             hub.0.borrow_mut().hide_after_cover = true;
         } else if close_window_keep_alive(cx) {
@@ -478,7 +484,11 @@ pub(super) fn on_message(cx: &mut App, msg: Message) {
     }
     if let Some(link) = msg.mod_link {
         show_window(cx);
-        crate::services::mods::open_link(cx, link);
+        if crate::services::minecraft::is_minecraft_link(&link) {
+            crate::services::minecraft::links::open_link(cx, link);
+        } else {
+            crate::services::mods::open_link(cx, link);
+        }
         return;
     }
     match msg.launch {

@@ -147,6 +147,7 @@ fn source_label(meta: Option<&LocalGameMeta>, runner: &str) -> &'static str {
             "gog" => return "GOG",
             "amazon" => return "Amazon",
             "xbox" => return "Xbox",
+            "minecraft" => return "Minecraft",
             "emulator" => return tr!("Emulator"),
             "heroic" => return "Heroic",
             "lutris" => return "Lutris",
@@ -316,6 +317,11 @@ impl CollectionGame {
     /// package, which Windows starts and the Xbox app uninstalls).
     pub fn is_xbox(&self) -> bool {
         self.launch_kind.as_deref() == Some(crate::xbox::LAUNCH_KIND)
+    }
+
+    /// The game is a Minecraft instance whose files Heronited prepares.
+    pub fn is_minecraft(&self) -> bool {
+        self.launch_kind.as_deref() == Some(crate::minecraft::LAUNCH_KIND)
     }
 
     /// The Steam app id of the game's installed Steam copy, if any (a Steam

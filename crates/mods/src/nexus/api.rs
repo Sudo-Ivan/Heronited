@@ -46,6 +46,16 @@ pub(super) fn rest<T: DeserializeOwned>(api_key: &str, path: &str) -> Result<T, 
     Ok(reply.value)
 }
 
+/// POST or DELETE a form to `BASE + path` with the key. The answer itself is
+/// not meaningful for these endpoints; success is the status, and 200/201 both
+/// pass through `http` as success. Rate-limit headers are still noted.
+pub(super) fn rest_form(api_key: &str, path: &str, body: &str, delete: bool) -> Result<String, HttpError> {
+    let headers = [("apikey", api_key), ("Application-Name", "Heronited"), ("Application-Version", env!("CARGO_PKG_VERSION"))];
+    let reply = http::form_reply(&format!("{BASE}{path}"), &headers, body, delete)?;
+    note_rate_limits(&reply);
+    Ok(reply.value)
+}
+
 /// `users/validate.json`. The `?` spellings are the older field names, and
 /// Nexus still sends them beside the new ones, so each is its own field.
 #[derive(Debug, Deserialize)]

@@ -24,7 +24,7 @@ mod render_support;
 
 pub use render_support::experimental_pill;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use gpui_kit::component::input::InputState;
@@ -94,6 +94,10 @@ pub(super) struct View {
     pub handlers: HandlerState,
     /// Mods whose files do not look like they belong in the game's folders.
     pub misplaced: HashSet<String>,
+    /// Nexus tracked state `(domain, mod id)` for the account; absent ids are not tracked.
+    pub tracked: HashMap<(String, u64), bool>,
+    /// Domains whose tracked list has answered; others hide the toggle while loading.
+    pub tracked_ready: HashSet<String>,
 }
 
 impl View {
@@ -235,6 +239,8 @@ impl ModsDialog {
                 support_problem,
                 handlers,
                 misplaced: svc.misplaced(&self.key),
+                tracked: svc.tracked_snapshot(),
+                tracked_ready: svc.tracked_ready_snapshot(),
             }),
             None => self.fixture.as_ref().map(|f| View {
                 g: f.game.clone(),
@@ -243,6 +249,8 @@ impl ModsDialog {
                 support_problem: support_problem.or_else(|| f.support_problem.clone()),
                 handlers,
                 misplaced: f.misplaced.clone(),
+                tracked: svc.tracked_snapshot(),
+                tracked_ready: svc.tracked_ready_snapshot(),
             }),
         }
     }

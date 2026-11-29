@@ -38,7 +38,7 @@ impl ModLinkGameDialog {
             .lib
             .games
             .iter()
-            .filter(|g| g.installed && g.launch_kind.as_deref() != Some("emulator"))
+            .filter(|g| g.installed && !matches!(g.launch_kind.as_deref(), Some("emulator" | heronite_data::minecraft::LAUNCH_KIND)))
             .map(|g| Choice { key: g.key.clone(), title: g.title.clone(), store: g.source_label })
             .collect();
         pc.sort_by_key(|c| c.title.to_lowercase());

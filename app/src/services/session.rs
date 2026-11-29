@@ -59,6 +59,8 @@ pub struct Session {
     capture_games: HashMap<String, String>,
     /// Games launched and not exited yet (`app_name`).
     running: HashSet<String>,
+    /// Launch preparation messages (`app_name`), gone once the game runs or fails.
+    preparing: HashMap<String, String>,
     /// Save backups of each running game that has them (`app_name`).
     periodic: HashMap<String, PeriodicBackups>,
 }
@@ -80,6 +82,7 @@ pub fn init(cx: &mut App, data_paths: DataPaths, runtime: Arc<GameRuntime>) -> E
         capture_cfg: None,
         capture_games: HashMap::new(),
         running: HashSet::new(),
+        preparing: HashMap::new(),
         periodic: HashMap::new(),
     });
     cx.set_global(SessionGlobal(entity.clone()));
@@ -102,6 +105,14 @@ pub fn any_running(cx: &App) -> bool {
     get(cx).is_some_and(|s| !s.read(cx).running.is_empty())
 }
 
+/// Running state and the current preparation message of a game.
+pub fn launch_state(cx: &App, app_name: &str) -> (bool, Option<String>) {
+    get(cx).map_or((false, None), |s| {
+        let s = s.read(cx);
+        (s.running.contains(app_name), s.preparing.get(app_name).cloned())
+    })
+}
+
 /// The capture service, once a game was launched (the settings dialog shows
 /// its status).
 pub fn capture_of(cx: &App) -> Option<CaptureService> {
@@ -114,6 +125,7 @@ impl Session {
         match ev {
             LaunchEvent::Launching { app_name } => {
                 self.running.insert(app_name.clone());
+                self.preparing.insert(app_name.clone(), tr!("Starting...").to_string());
                 self.begin_capture(app_name, cx);
                 self.begin_periodic(app_name, cx);
                 self.tell_client(app_name, true, cx);
@@ -121,6 +133,7 @@ impl Session {
             }
             LaunchEvent::Exited { app_name, elapsed, .. } => {
                 self.running.remove(app_name);
+                self.preparing.remove(app_name);
                 self.end_capture(app_name);
                 // Before the session is taken out.
                 self.tell_client(app_name, false, cx);
@@ -129,6 +142,7 @@ impl Session {
             }
             LaunchEvent::Error { app_name, .. } => {
                 self.running.remove(app_name);
+                self.preparing.remove(app_name);
                 self.end_capture(app_name);
                 // Dropping cancels them; one still copying ends on its own.
                 self.periodic.remove(app_name);
@@ -136,13 +150,23 @@ impl Session {
             // A game picked up again after the app restarted starts here.
             LaunchEvent::Running { app_name, .. } if !self.running.contains(app_name) => {
                 self.running.insert(app_name.clone());
+                self.preparing.remove(app_name);
                 self.begin_capture(app_name, cx);
                 self.begin_periodic(app_name, cx);
                 self.tell_client(app_name, true, cx);
                 crate::services::sync::game_started(cx);
             }
-            LaunchEvent::Running { .. } | LaunchEvent::Status { .. } | LaunchEvent::Preparing { .. } => {}
+            LaunchEvent::Running { app_name, .. } => {
+                self.preparing.remove(app_name);
+            }
+            LaunchEvent::Status { .. } => {}
+            LaunchEvent::Preparing { app_name, message, .. } => {
+                if self.running.contains(app_name) {
+                    self.preparing.insert(app_name.clone(), message.clone());
+                }
+            }
         }
+        cx.notify();
     }
 
     /// A game started through a store client (Battle.net...) began or ended:
@@ -316,6 +340,7 @@ impl Session {
             p.cancel();
         }
         let Some(info) = self.runtime.take_session(app_name) else { return };
+        let minecraft_instance = heronite_minecraft::collection::instance_id(&info.app_name).is_some();
         let paths = self.data_paths.clone();
         PENDING.fetch_add(1, Ordering::SeqCst);
         cx.spawn(async move |this, cx| {
@@ -331,6 +356,11 @@ impl Session {
             this.update(cx, |_, cx| {
                 if let Some(n) = notice {
                     show_notice(n, cx);
+                }
+                if minecraft_instance {
+                    if let Some(service) = crate::services::minecraft_started(cx) {
+                        service.update(cx, |service, cx| service.sync_collection(cx));
+                    }
                 }
             })
             .ok();
@@ -364,6 +394,12 @@ pub struct Notice {
 
 /// Blocking: everything that follows a finished session.
 pub fn after_play(paths: &DataPaths, info: &SessionInfo, elapsed: Duration, probe: &dyn Probe) -> Option<Notice> {
+    if let Some(id) = heronite_minecraft::collection::instance_id(&info.app_name) {
+        let root = heronite_minecraft::Root::default_for(paths);
+        if let Err(e) = heronite_minecraft::instance::note_played(&root, id, elapsed.as_secs()) {
+            log::warn!("counting the Minecraft session: {e}");
+        }
+    }
     // A setting restored from Linux does not run it where it is off.
     let saves = match heronite_data::settings::load(paths) {
         Ok(s) => s.saves.enabled && heronite_platform::supported(heronite_platform::Feature::SaveBackups),

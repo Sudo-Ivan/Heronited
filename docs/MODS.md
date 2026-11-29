@@ -25,8 +25,10 @@ Mods.
    facts card ("Mods: 12 on"). It opens the Mods manager (a drawer).
 2. **Add mods**, three ways, all landing in the same list:
    - *Nexus Mods*: the "Mod manager download" button on nexusmods.com opens an
-     `nxm://` link. Heronited registers itself for `nxm://` (Settings → Mods, or
-     the manager's first-run card) and needs the user's personal API key
+     `nxm://` link. At start Heronited registers itself for `nxm://` when no
+     program owns it. When another manager does, only the user's click
+     (Settings → Mods, or the manager's first-run card) takes it over. The
+     account connects with Nexus sign-in or the user's personal API key
      (Settings → Mods → Nexus Mods account). The link names the game
      (`nxm://skyrimspecialedition/...`): the mod goes to the Collection game
      linked to that Nexus game, found by Steam app id / title, or asked once
@@ -74,7 +76,10 @@ Mods.
 5. **Manage.** The list is the load order (drag, or ↑ ↓): a switch per mod, a
    master switch "Play with mods", conflicts ("Overrides 2 mods", "3 files
    overridden by X", with the file list), updates ("Update 1.2 → 1.3"), the
-   mod's page, its folder, rename, reinstall, remove. Bethesda games get a
+   mod's page, its folder, rename, reinstall, remove. Nexus mods can be
+   tracked or untracked from the manager and the Browse results when an
+   account is connected. The tracked list is read once per account and game
+   and kept in the service. Bethesda games get a
    Plugins list (`.esp`, `.esm`, `.esl` of the enabled mods, each with a
    switch), written to the prefix's `Plugins.txt` at launch and put back after.
 6. **Play.** Play as usual. "Applying mods…" shows while the overlay mounts.
@@ -207,8 +212,10 @@ still on its folder (`deploy::unmount_ours`).
   the title; one match starts the job and asks the UI to open that manager
   (`OpenManager`), else `PickGame`. Links read before the window is up wait in
   the service.
-- At start: unfinished installs are swept and stale overlays unmounted (not
-  when the start is a game launch: its own mount is being made).
+- At start: unfinished installs are swept, stale overlays unmounted (not
+  when the start is a game launch: its own mount is being made), and the mod
+  link schemes registered when nothing owns them. A scheme another program
+  owns is left alone.
 - Settings → Mods: the account, who opens the links, fuse-overlayfs and FUSE.
 
 ## Windows
@@ -253,7 +260,9 @@ its folder**, and they come out again when it ends (`journal_deploy`):
   keys in `<Documents>\My Games\<game>`. Documents comes from the known
   folder, so OneDrive redirection is followed.
 - **Links**: `nxm://` and `ror2mm://` under `HKCU\Software\Classes`, for this
-  user, only when Settings → Mods is asked to.
+  user. At start they are written only when nothing owns them, the data
+  folder is the real one and the copy is not portable. Otherwise the user
+  can still ask from Settings → Mods.
 - Not used: symbolic links (they need Developer Mode or admin, and some games
   and anti-cheat refuse reparse points) and the Projected File System (an
   optional feature that is never turned on from here). Settings → Mods shows

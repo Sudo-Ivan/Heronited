@@ -122,10 +122,36 @@ impl ModsDialog {
         out
     }
 
-    /// `nxm://` links that do not open Heronited. Nothing without an account:
-    /// the links need its key, and the account is set up in Settings → Mods.
+    /// Nexus sign-in when there is no account, then `nxm://` links that do
+    /// not open Heronited.
     fn nexus_notice(&mut self, v: &View, cx: &mut Context<Self>) -> Option<AnyElement> {
-        v.account.as_ref()?;
+        if v.account.is_none() {
+            let waiting = self.service.read(cx).nexus_signing_in();
+            let button = if waiting {
+                button_sm("mods-nexus-sso-cancel", ButtonKind::Glass, tr!("Cancel")).self_center().on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.service.update(cx, |s, cx| s.cancel_nexus_sign_in(cx));
+                    },
+                ))
+            } else {
+                button_sm("mods-nexus-sso", ButtonKind::Glass, tr!("Sign in with Nexus Mods")).self_center().on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.service.update(cx, |s, cx| s.sign_in_nexus(cx));
+                    },
+                ))
+            };
+            let text = if waiting {
+                tr!("Approve Heronited on the Nexus Mods page that opened.")
+            } else {
+                tr!("Sign in to download from Nexus Mods and track mods. You can still paste an API key in Settings.")
+            };
+            return Some(
+                tinted(Tone::Info, Icon::AccountCircle)
+                    .child(words(Some(tr!("Nexus Mods account")), text))
+                    .child(button)
+                    .into_any_element(),
+            );
+        }
         if matches!(v.handlers, HandlerState::None | HandlerState::Other) {
             let text = if v.handlers == HandlerState::Other {
                 tr!("Another program opens the \"Mod manager download\" links of Nexus Mods. Use Heronited to install them here.")

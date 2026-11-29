@@ -262,6 +262,7 @@ fn page_name_en(p: Page) -> &'static str {
         Page::Abandonware => "myabandonware abandonware",
         Page::Steam => "steam",
         Page::Xbox => "xbox microsoft store",
+        Page::Minecraft => "minecraft java edition",
         Page::BattleNet => "battle.net",
         Page::Ea => "ea app",
         Page::Ubisoft => "ubisoft connect",

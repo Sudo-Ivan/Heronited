@@ -44,6 +44,7 @@ pub fn init(
     std::thread::spawn(move || {
         crate::system::autostart::sync(&autostart_paths, autostart_on);
         crate::system::protocol::sync(&autostart_paths);
+        crate::services::mods::sync_at_start(&autostart_paths);
         #[cfg(target_os = "linux")]
         crate::system::desktop_entry::sync(&autostart_paths);
     });
@@ -153,6 +154,8 @@ pub fn init(
     // open the window first: it gets them too.
     if !hub(cx).0.borrow().exit_when_idle || quick_launch {
         crate::services::downloads(cx);
+        // Minecraft instances enter the Collection once, before the first window asks.
+        crate::services::minecraft(cx);
         // The store clients under Wine: looks at them a few seconds from now.
         crate::services::clients(cx);
         crate::services::compression::init(cx, data_paths.clone());
@@ -194,7 +197,11 @@ pub fn init(
         launch(cx, req, hide, false);
     }
     if let Some(link) = cli.mod_link {
-        crate::services::mods::open_link(cx, link);
+        if crate::services::minecraft::is_minecraft_link(&link) {
+            crate::services::minecraft::links::open_link(cx, link);
+        } else {
+            crate::services::mods::open_link(cx, link);
+        }
     }
     if let Some(client) = cli.open_client {
         open_client(cx, client, true);

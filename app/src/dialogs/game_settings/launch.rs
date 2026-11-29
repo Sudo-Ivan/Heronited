@@ -113,6 +113,7 @@ impl GameSettingsDialog {
                         | heronite_data::launchers::LAUNCH_KIND
                         | heronite_data::clients::LAUNCH_KIND
                         | heronite_data::xbox::LAUNCH_KIND
+                        | heronite_data::minecraft::LAUNCH_KIND
                 )
             );
         show_launch.then(|| {

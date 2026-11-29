@@ -22,6 +22,7 @@
 
 mod dlls;
 mod log;
+mod minecraft;
 pub mod pe;
 mod system;
 #[cfg(test)]
@@ -93,6 +94,20 @@ pub enum Problem {
     ExecutableMissing,
     /// A wineserver of another Wine version still runs on the prefix.
     Wineserver,
+    /// Minecraft runs with a Java older than its class files need.
+    MinecraftWrongJava { needed: u32 },
+    /// Minecraft ran out of heap memory.
+    MinecraftOutOfMemory,
+    /// A Minecraft library is missing or corrupt.
+    MinecraftCorruptLibraries,
+    /// A Minecraft mod loader stopped before the game started.
+    MinecraftModLoadingFailed,
+    /// Minecraft's installed mods do not work together.
+    MinecraftIncompatibleMods,
+    /// Minecraft could not get a suitable graphics context.
+    MinecraftGraphics,
+    /// Linux OpenGL or GLFW could not initialize for Minecraft.
+    MinecraftLinuxGraphics,
     /// The game crashed, and the log says no more than that.
     Crash,
     /// The launch log is off for this game, so the cause cannot be read.
@@ -158,6 +173,8 @@ pub struct Inputs<'a> {
     pub failed: bool,
     /// The game's store can verify its files.
     pub can_repair: bool,
+    /// A Minecraft Java Edition instance.
+    pub minecraft: bool,
 }
 
 /// Lines kept as evidence of one problem.
@@ -183,6 +200,9 @@ pub fn diagnose(i: &Inputs<'_>) -> Vec<Finding> {
         found.extend(anticheat(i));
         found.extend(dx12(i, out));
         found.extend(direct3d(i, out));
+    }
+    if i.minecraft {
+        found.extend(minecraft::minecraft(out));
     }
     let sure = found.iter().any(|f: &Finding| f.sure);
     found.extend(max_map_count(i, out, sure));

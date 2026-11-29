@@ -144,7 +144,7 @@ Usage:
   heronite-rs                         open the Collection
   heronite-rs --launch <runner>_<app> launch a game (also: --launch <runner> <app>, --launch <app>)
   heronite-rs [--no-gui] <url>        launch from heronite://launch?appName=..&runner=..
-  heronite-rs <nxm://..|ror2mm://..>  install a mod from Nexus Mods or Thunderstore
+  heronite-rs <nxm://..|ror2mm://..|modrinth://..|curseforge://..>  install a mod or modpack link
   heronite-rs --open-client <client>  open battlenet, ea, ubisoft or rockstar (no window)
   heronite-rs --screenshot            capture the running game (for a key bound in the desktop's settings)
   heronite-rs --share <file>          upload a capture to the default sharing target (several allowed)
@@ -263,9 +263,15 @@ pub fn parse_url(url: &str) -> Option<UrlAction> {
     }
 }
 
-/// `nxm://…` (Nexus Mods) or `ror2mm://…` (Thunderstore).
+/// `nxm://…` (Nexus Mods), `ror2mm://…` (Thunderstore), or the Minecraft
+/// `modrinth://…` and `curseforge://…` install links.
 pub fn is_mod_link(arg: &str) -> bool {
-    arg.split_once("://").is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case("nxm") || scheme.eq_ignore_ascii_case("ror2mm"))
+    arg.split_once("://").is_some_and(|(scheme, _)| {
+        scheme.eq_ignore_ascii_case("nxm")
+            || scheme.eq_ignore_ascii_case("ror2mm")
+            || scheme.eq_ignore_ascii_case("modrinth")
+            || scheme.eq_ignore_ascii_case("curseforge")
+    })
 }
 
 /// Parses the arguments after the program name.
@@ -547,6 +553,8 @@ mod tests {
         assert_eq!(c.mod_link.as_deref(), Some("nxm://skyrimspecialedition/mods/12604/files/35407?key=a&expires=1&user_id=2"));
         assert!(c.launch.is_none());
         assert!(p(&["ROR2MM://v1/install/thunderstore.io/a/b/1.0.0/"]).mod_link.is_some());
+        assert_eq!(p(&["modrinth://modpack/fabulously-optimized"]).mod_link.as_deref(), Some("modrinth://modpack/fabulously-optimized"));
+        assert!(p(&["curseforge://install?addonId=123&fileId=456"]).mod_link.is_some());
         assert!(p(&["heronite://launch/Quail"]).mod_link.is_none());
         assert!(!is_mod_link("nxm:/broken"));
     }

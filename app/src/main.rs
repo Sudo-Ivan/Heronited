@@ -2,7 +2,7 @@
 // keep theirs for the log; release builds log to the file only.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 // the tr! macro nests deep when a module holds many strings
-#![recursion_limit = "1024"]
+#![cfg_attr(not(test), recursion_limit = "1024")]
 
 mod assets;
 mod collection;

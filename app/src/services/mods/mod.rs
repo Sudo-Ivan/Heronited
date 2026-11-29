@@ -24,11 +24,13 @@ mod probe;
 mod steam;
 mod updates;
 
+pub(crate) use handlers::sync_at_start;
 pub use launch::{startup, ModsLaunch};
 pub use probe::ModsProbe;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 use gpui_kit::*;
@@ -201,6 +203,10 @@ pub struct ModsService {
     account: Option<StoredAccount>,
     support: Option<Support>,
     handlers: HandlerState,
+    /// Nexus mods the account tracks, by `(Nexus user id, game domain)`.
+    tracked: HashMap<(u64, String), HashSet<u64>>,
+    tracked_loading: HashSet<(u64, String)>,
+    sso_cancel: Option<Arc<AtomicBool>>,
     next_id: u64,
     /// Lists shared with the worker threads, one per game used so far.
     shared: HashMap<String, Arc<edit::GameShared>>,
@@ -270,6 +276,9 @@ impl ModsService {
             account: None,
             support: None,
             handlers: HandlerState::Unknown,
+            tracked: HashMap::new(),
+            tracked_loading: HashSet::new(),
+            sso_cancel: None,
             next_id: 1,
             shared: HashMap::new(),
             sources: HashMap::new(),
@@ -339,6 +348,34 @@ impl ModsService {
 
     pub fn handlers(&self) -> HandlerState {
         self.handlers
+    }
+
+    /// Nexus tracked state of the account, flattened for one frame:
+    /// `(game domain, mod id)` to whether it is tracked. Games whose list has
+    /// not answered yet are absent.
+    pub fn tracked_snapshot(&self) -> HashMap<(String, u64), bool> {
+        let Some(account) = self.account.as_ref() else { return HashMap::new() };
+        let mut out = HashMap::new();
+        for ((user, domain), ids) in &self.tracked {
+            if *user != account.account.user_id {
+                continue;
+            }
+            for id in ids {
+                out.insert((domain.clone(), *id), true);
+            }
+        }
+        out
+    }
+
+    /// Nexus game domains whose tracked list has answered for the account.
+    pub fn tracked_ready_snapshot(&self) -> HashSet<String> {
+        let Some(account) = self.account.as_ref() else { return HashSet::new() };
+        self.tracked.keys().filter(|(user, _)| *user == account.account.user_id).map(|(_, domain)| domain.clone()).collect()
+    }
+
+    /// A Nexus SSO approval is waiting for the user.
+    pub fn nexus_signing_in(&self) -> bool {
+        self.sso_cancel.is_some()
     }
 
     // ---- Loading ----
@@ -492,6 +529,21 @@ impl ModsService {
 
     pub fn sign_out(&mut self, cx: &mut Context<Self>) {
         self.forget_account(cx);
+    }
+
+    /// Starts Nexus Mods' browser sign-in. The key it yields is validated and
+    /// kept exactly like a pasted one.
+    pub fn sign_in_nexus(&mut self, cx: &mut Context<Self>) {
+        self.start_nexus_sso(cx);
+    }
+
+    pub fn cancel_nexus_sign_in(&mut self, cx: &mut Context<Self>) {
+        self.stop_nexus_sso(cx);
+    }
+
+    /// Follows or stops following a Nexus mod with the connected account.
+    pub fn set_tracked(&mut self, domain: &str, mod_id: u64, on: bool, cx: &mut Context<Self>) {
+        self.write_tracked(domain, mod_id, on, cx);
     }
 
     /// Reads who opens `nxm://` / `ror2mm://` (xdg-mime), off the UI thread.

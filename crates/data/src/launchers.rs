@@ -166,8 +166,9 @@ pub struct Managed {
 /// The folders and Wine prefixes that are not this app's to delete: those
 /// of the games Lutris, Bottles, Faugus and Playnite start (the Collection's entries of
 /// [`LAUNCH_KIND`]), each store client's Wine prefix and the folders of
-/// its games ([`clients::LAUNCH_KIND`]), and the folders of the Xbox app's
-/// games ([`xbox::LAUNCH_KIND`]), installed or not. Unreadable files give
+/// its games ([`clients::LAUNCH_KIND`]), the folders of the Xbox app's
+/// games ([`xbox::LAUNCH_KIND`]) and the folders of Minecraft instances
+/// ([`minecraft::LAUNCH_KIND`]), installed or not. Unreadable files give
 /// none. `home` expands the `~` of a client's prefix setting.
 pub fn managed_paths(paths: &DataPaths, home: &str) -> Vec<Managed> {
     let metas: LocalMetaFile = json_store::read(&paths.local_meta()).unwrap_or_default();
@@ -180,6 +181,7 @@ pub fn managed_paths(paths: &DataPaths, home: &str) -> Vec<Managed> {
                 LAUNCH_KIND => Launcher::from_source(&m.source)?.name(),
                 clients::LAUNCH_KIND => Client::from_id(&m.source)?.name(),
                 xbox::LAUNCH_KIND => xbox::NAME,
+                crate::minecraft::LAUNCH_KIND => crate::minecraft::NAME,
                 // Brought over: its folder (for Playnite often one of many
                 // ROMs) and prefix are still the launcher's.
                 _ if brought_over(m) => Launcher::from_source(&m.source)?.name(),

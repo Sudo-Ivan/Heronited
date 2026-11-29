@@ -21,6 +21,7 @@ impl ModsService {
                 if account.is_some() {
                     s.account = account;
                     cx.emit(ModsEvent::Account);
+                    s.load_tracked_games(cx);
                 }
             })
             .ok();
@@ -48,7 +49,10 @@ impl ModsService {
                     Ok(stored) => {
                         let message = tr!("Connected to Nexus Mods as {name}", name = stored.account.name.clone());
                         s.account = Some(stored);
+                        s.tracked.clear();
+                        s.tracked_loading.clear();
                         cx.emit(ModsEvent::Notice { game_key: String::new(), message, error: false });
+                        s.load_tracked_games(cx);
                     }
                     Err(message) => cx.emit(ModsEvent::Notice { game_key: String::new(), message, error: true }),
                 }
@@ -61,6 +65,11 @@ impl ModsService {
 
     pub(super) fn forget_account(&mut self, cx: &mut Context<Self>) {
         self.account = None;
+        self.tracked.clear();
+        self.tracked_loading.clear();
+        if let Some(cancel) = &self.sso_cancel {
+            cancel.store(true, Ordering::Relaxed);
+        }
         cx.emit(ModsEvent::Account);
         let root = self.root.clone();
         cx.background_spawn(async move { nexus::forget_account(&root) }).detach();
@@ -120,5 +129,133 @@ impl ModsService {
             let _ = tx.unbounded_send(Msg::Finished { job: id, outcome: Outcome::Failed(e.to_string()) });
         }
         cx.emit(ModsEvent::Jobs);
+    }
+
+    /// The tracked-mod list of every Nexus game a loaded manager uses, once
+    /// per account and game.
+    pub(super) fn load_tracked(&mut self, domain: &str, cx: &mut Context<Self>) {
+        let Some(account) = self.account.clone() else { return };
+        let key = (account.account.user_id, domain.to_string());
+        if self.tracked.contains_key(&key) || self.tracked_loading.contains(&key) {
+            return;
+        }
+        self.tracked_loading.insert(key.clone());
+        let domain = domain.to_string();
+        cx.spawn(async move |this, cx| {
+            let result = cx.background_spawn(async move { nexus::tracked(&account.api_key) }).await;
+            this.update(cx, |s, cx| {
+                s.tracked_loading.remove(&key);
+                match result {
+                    Ok(all) => {
+                        let ids = all.into_iter().filter(|m| m.domain_name == domain).map(|m| m.mod_id).collect();
+                        if s.account.as_ref().is_some_and(|a| a.account.user_id == account.account.user_id) {
+                            s.tracked.insert(key, ids);
+                            cx.emit(ModsEvent::Account);
+                        }
+                    }
+                    Err(e) => log::warn!("reading Nexus tracked mods: {e}"),
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub(super) fn load_tracked_games(&mut self, cx: &mut Context<Self>) {
+        let mut domains = std::collections::HashSet::new();
+        for game in self.games.values() {
+            domains.extend(game.info.nexus_domain.clone());
+            domains.extend(game.list.mods.iter().filter_map(|m| match &m.source {
+                heronite_mods::ModSource::Nexus { domain, .. } => Some(domain.clone()),
+                _ => None,
+            }));
+        }
+        for domain in domains {
+            self.load_tracked(&domain, cx);
+        }
+    }
+
+    /// Writes one track / untrack and updates the cache when Nexus accepts.
+    pub(super) fn write_tracked(&mut self, domain: &str, mod_id: u64, on: bool, cx: &mut Context<Self>) {
+        let Some(account) = self.account.clone() else { return };
+        let domain_owned = domain.to_string();
+        cx.spawn(async move |this, cx| {
+            let domain = domain_owned.clone();
+            let result = cx
+                .background_spawn(async move {
+                    if on {
+                        nexus::track(&account.api_key, &domain, mod_id)
+                    } else {
+                        nexus::untrack(&account.api_key, &domain, mod_id)
+                    }
+                })
+                .await;
+            this.update(cx, |s, cx| match result {
+                Ok(()) => {
+                    let key = (account.account.user_id, domain_owned);
+                    if let Some(ids) = s.tracked.get_mut(&key) {
+                        if on {
+                            ids.insert(mod_id);
+                        } else {
+                            ids.remove(&mod_id);
+                        }
+                    }
+                    cx.emit(ModsEvent::Account);
+                }
+                Err(message) => cx.emit(ModsEvent::Notice { game_key: String::new(), message, error: true }),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Nexus SSO in a background task: the browser approval happens while the
+    /// websocket waits, then the resulting key follows the pasted-key path.
+    pub(super) fn start_nexus_sso(&mut self, cx: &mut Context<Self>) {
+        if self.sso_cancel.is_some() {
+            return;
+        }
+        let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        self.sso_cancel = Some(cancel.clone());
+        cx.emit(ModsEvent::Account);
+        let root = self.root.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_spawn(async move {
+                    let key = nexus::sso::sign_in(&cancel, |url| crate::ui::open_external(&url)).map_err(|e| e.to_string())?;
+                    let Some(key) = key else { return Ok(None) };
+                    let account =
+                        nexus::validate(&key).map_err(|e| tr!("Nexus Mods did not accept the key: {error}", error = e).to_string())?;
+                    let stored = StoredAccount::new(&key, account);
+                    nexus::save_account(&root, &stored).map_err(|e| tr!("Could not keep the key: {error}", error = e).to_string())?;
+                    Ok(Some(stored))
+                })
+                .await;
+            this.update(cx, |s, cx| {
+                s.sso_cancel = None;
+                match result {
+                    Ok(Some(stored)) => {
+                        let message = tr!("Connected to Nexus Mods as {name}", name = stored.account.name.clone());
+                        s.account = Some(stored);
+                        s.tracked.clear();
+                        s.tracked_loading.clear();
+                        cx.emit(ModsEvent::Notice { game_key: String::new(), message, error: false });
+                        s.load_tracked_games(cx);
+                    }
+                    Ok(None) => {}
+                    Err(message) => cx.emit(ModsEvent::Notice { game_key: String::new(), message, error: true }),
+                }
+                cx.emit(ModsEvent::Account);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub(super) fn stop_nexus_sso(&mut self, cx: &mut Context<Self>) {
+        if let Some(cancel) = &self.sso_cancel {
+            cancel.store(true, Ordering::Relaxed);
+        }
+        cx.emit(ModsEvent::Account);
     }
 }

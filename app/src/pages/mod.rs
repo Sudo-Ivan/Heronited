@@ -14,6 +14,7 @@ pub mod downloads;
 pub mod emulators;
 pub mod epic;
 pub mod methods;
+pub mod minecraft;
 pub mod settings;
 pub mod side_nav;
 pub mod stats;
@@ -48,6 +49,8 @@ pub enum Page {
     /// The Xbox page of the Stores (Windows): the Microsoft Store and PC Game
     /// Pass games installed as packages.
     Xbox,
+    /// Minecraft Java Edition instances.
+    Minecraft,
     /// The pages of the Stores that run the store's own program, under Wine
     /// on Linux (`heronite_clients`).
     BattleNet,
@@ -73,6 +76,7 @@ impl Page {
             Page::Abandonware => "MyAbandonware",
             Page::Steam => "Steam",
             Page::Xbox => "Xbox",
+            Page::Minecraft => "Minecraft",
             Page::BattleNet => "Battle.net",
             Page::Ea => "EA app",
             Page::Ubisoft => "Ubisoft Connect",
@@ -94,6 +98,7 @@ impl Page {
             Page::Abandonware => Icon::BrandAbandonware,
             Page::Steam => Icon::BrandSteam,
             Page::Xbox => Icon::ShoppingBag,
+            Page::Minecraft => Icon::SportsEsports,
             Page::BattleNet => Icon::BrandBattleNet,
             Page::Ea => Icon::BrandEa,
             Page::Ubisoft => Icon::BrandUbisoft,
@@ -115,6 +120,7 @@ impl Page {
             Page::Amazon => supported(Feature::AmazonStore),
             Page::Abandonware => supported(Feature::AbandonwareStore),
             Page::Xbox => supported(Feature::XboxStore),
+            Page::Minecraft => supported(Feature::Minecraft),
             Page::BattleNet | Page::Ea | Page::Ubisoft | Page::Rockstar => supported(Feature::StoreClients),
             Page::WineManager => supported(Feature::Wine),
             Page::Emulators => supported(Feature::Emulation),
@@ -144,6 +150,7 @@ impl Page {
             "abandonware" => Some(Page::Abandonware),
             "steam" => Some(Page::Steam),
             "xbox" => Some(Page::Xbox),
+            "minecraft" => Some(Page::Minecraft),
             "battlenet" => Some(Page::BattleNet),
             "ea" => Some(Page::Ea),
             "ubisoft" => Some(Page::Ubisoft),
@@ -190,6 +197,8 @@ pub enum PageEvent {
     /// Uninstall this game (`CollectionGame::key`) the way its context menu
     /// does; the page stays on screen under the dialog.
     Uninstall(String),
+    /// Open the launch troubleshooting report of this game (`CollectionGame::key`).
+    Troubleshoot(String),
     /// Settings → Appearance: the Focus list and the grid drawer go back to
     /// their default widths (kept in the Collection's `ui-state.json`).
     ResetPanelWidths,

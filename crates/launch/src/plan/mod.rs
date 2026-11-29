@@ -16,6 +16,6 @@ pub(crate) use build::{native_plan, stored_env, windows_plan};
 pub use context::{LaunchOptions, PlanContext};
 pub use emulator::{emulator_executable, open_emulator_command, pick_rom_path};
 pub use types::{
-    ClientHandoff, CloudSaves, Command, CompanionPlan, FirstLaunch, Handoff, LaunchPlan, PrepSpec, ProcessPlan, SetupStep, SteamExtras,
-    StopSpec, WineRuntime,
+    ClientHandoff, CloudSaves, Command, CompanionPlan, FirstLaunch, Handoff, LaunchPlan, MinecraftPrep, PrepSpec, ProcessPlan, SetupStep,
+    SteamExtras, StopSpec, WineRuntime,
 };

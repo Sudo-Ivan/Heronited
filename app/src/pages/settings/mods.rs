@@ -84,12 +84,13 @@ struct Facts {
     support: Option<Support>,
     /// Progress of the fuse-overlayfs download, when it runs (0..=100; `None` = unknown size).
     fetching: Option<Option<u32>>,
+    signing_in: bool,
 }
 
 fn facts(cx: &App) -> Facts {
     let service = mods::started(cx);
     let Some(service) = service else {
-        return Facts { account: None, handlers: HandlerState::Unknown, support: None, fetching: None };
+        return Facts { account: None, handlers: HandlerState::Unknown, support: None, fetching: None, signing_in: false };
     };
     let s = service.read(cx);
     Facts {
@@ -97,6 +98,7 @@ fn facts(cx: &App) -> Facts {
         handlers: s.handlers(),
         support: s.support().cloned(),
         fetching: s.jobs(None).find(|j| j.stage == JobStage::Tool).map(|j| j.progress.fraction().map(|f| (f * 100.0).round() as u32)),
+        signing_in: s.nexus_signing_in(),
     }
 }
 
@@ -153,7 +155,7 @@ fn account_card(d: &SettingsPage, f: &Facts, cx: &mut Context<SettingsPage>) -> 
             .py(px(12.))
             .gap(px(12.))
             .child(meta_text(tr!(
-                "Nexus Mods asks for your personal API key to download mods and look for their updates. It stays on this computer."
+                "Connect with Nexus Mods to download mods and look for their updates. Sign in or paste your personal API key. It stays on this computer."
             )))
             .child(labeled(tr!("Personal API key"), input_box(&d.mods.key, false)))
             .child(
@@ -165,15 +167,35 @@ fn account_card(d: &SettingsPage, f: &Facts, cx: &mut Context<SettingsPage>) -> 
                         "mods-connect",
                         ButtonKind::Primary,
                         if connecting { tr!("Connecting…") } else { tr!("Connect") },
-                        !connecting,
+                        !connecting && !f.signing_in,
                         cx.listener(|d, _, _, cx| connect(d, cx)),
                     ))
+                    .child(if f.signing_in {
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(div().text_size(px(13.)).text_color(theme::text_muted()).child(tr!("Waiting for Nexus Mods…")))
+                            .child(button_sm("mods-sso-cancel", ButtonKind::Glass, tr!("Cancel")).on_click(cx.listener(
+                                |_, _, _, cx| mods::service(cx).update(cx, |s, cx| s.cancel_nexus_sign_in(cx)),
+                            )))
+                            .into_any_element()
+                    } else {
+                        action_button(
+                            "mods-sso",
+                            ButtonKind::Glass,
+                            tr!("Sign in with Nexus Mods"),
+                            !connecting,
+                            cx.listener(|_, _, _, cx| mods::service(cx).update(cx, |s, cx| s.sign_in_nexus(cx))),
+                        )
+                        .into_any_element()
+                    })
                     .child(icon_button_sm(
                         "mods-get-key",
                         ButtonKind::Glass,
                         Icon::OpenInNew,
                         tr!("Get your API key"),
-                        true,
+                        !f.signing_in,
                         |_, _, cx| open_in_browser(API_KEYS_URL, cx),
                     )),
             );
@@ -410,6 +432,10 @@ pub(super) fn console_rows(d: &SettingsPage, cx: &App) -> Vec<crate::console::li
             rows.push(
                 Row::action("connect", if d.mods.connecting { tr!("Connecting…") } else { tr!("Connect") }).enabled(!d.mods.connecting),
             );
+            rows.push(
+                Row::action("sign-in-nexus", if f.signing_in { tr!("Cancel Nexus Mods sign-in") } else { tr!("Sign in with Nexus Mods") })
+                    .enabled(!d.mods.connecting),
+            );
         }
     }
     if let Some((text, _)) = &d.mods.message {
@@ -450,6 +476,13 @@ pub(super) fn console_apply(
             d.mods.key.update(cx, |s, cx| s.set_value(text.trim().to_string(), window, cx));
         }),
         "connect" => connect(d, cx),
+        "sign-in-nexus" => mods::service(cx).update(cx, |s, cx| {
+            if s.nexus_signing_in() {
+                s.cancel_nexus_sign_in(cx);
+            } else {
+                s.sign_in_nexus(cx);
+            }
+        }),
         "disconnect" => disconnect(d, cx),
         "register" => mods::service(cx).update(cx, |s, cx| s.register_handlers(cx)),
         "fetch-tool" => mods::service(cx).update(cx, |s, cx| s.fetch_tool(cx)),

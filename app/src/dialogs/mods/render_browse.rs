@@ -158,11 +158,14 @@ impl ModsDialog {
                         cx.notify();
                     }),
                 ),
-                Have::No => action_button(&format!("mods-get-n{id}"), tr!("Download on Nexus Mods"), ButtonKind::Glass).on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        this.open_url(format!("https://www.nexusmods.com/{domain}/mods/{id}?tab=files"), cx);
-                    }),
-                ),
+                Have::No => {
+                    action_button(&format!("mods-get-n{id}"), tr!("Download on Nexus Mods"), ButtonKind::Glass).on_click(cx.listener({
+                        let domain = domain.clone();
+                        move |this, _, _, cx| {
+                            this.open_url(format!("https://www.nexusmods.com/{domain}/mods/{id}?tab=files"), cx);
+                        }
+                    }))
+                }
                 other => state_button(&format!("mods-get-n{id}"), &other, cx, move |this, cx| {
                     let key = this.key.clone();
                     let entry = this.service.read(cx).game(&key).and_then(|g| {
@@ -177,6 +180,18 @@ impl ModsDialog {
                     }
                 }),
             };
+            let tracked = (v.account.is_some() && v.tracked_ready.contains(&domain))
+                .then(|| v.tracked.get(&(domain.clone(), id)).copied().unwrap_or(false))
+                .map(|on| {
+                    let domain = domain.clone();
+                    let label = if on { tr!("Untrack") } else { tr!("Track") };
+                    button_sm(SharedString::from(format!("mods-track-n{id}")), ButtonKind::Glass, label).on_click(cx.listener(
+                        move |this, _, _, cx| {
+                            this.service.update(cx, |s, cx| s.set_tracked(&domain, id, !on, cx));
+                        },
+                    ))
+                });
+            let action = div().flex().flex_col().items_end().gap(px(6.)).child(action).children(tracked);
             let meta = format!(
                 "{} \u{b7} {} \u{b7} {}",
                 tr!("by {author}", author = m.author.clone()),
@@ -245,7 +260,7 @@ impl ModsDialog {
         name: &str,
         meta: String,
         summary: &str,
-        action: Stateful<Div>,
+        action: impl IntoElement,
         cx: &mut Context<Self>,
     ) -> Div {
         let src = thumb.and_then(|u| self.images.update(cx, |im, _| im.get(&format!("br:{id}"), vec![ImageRef::Url(u)], 60., 60.)));

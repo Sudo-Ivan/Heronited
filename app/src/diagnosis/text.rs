@@ -63,6 +63,13 @@ pub fn headline(f: &Finding) -> String {
         Problem::MissingLibs { .. } => tr!("Linux libraries are missing").into(),
         Problem::ExecutableMissing => tr!("The game's program is missing").into(),
         Problem::Wineserver => tr!("Another Wine still runs on the prefix").into(),
+        Problem::MinecraftWrongJava { needed } => tr!("Minecraft needs Java {needed} or newer", needed),
+        Problem::MinecraftOutOfMemory => tr!("Minecraft ran out of memory").into(),
+        Problem::MinecraftCorruptLibraries => tr!("A Minecraft library is missing or corrupt").into(),
+        Problem::MinecraftModLoadingFailed => tr!("Minecraft mod loading failed").into(),
+        Problem::MinecraftIncompatibleMods => tr!("Minecraft mods are incompatible").into(),
+        Problem::MinecraftGraphics => tr!("The graphics driver cannot run Minecraft").into(),
+        Problem::MinecraftLinuxGraphics => tr!("The Linux graphics driver could not initialize").into(),
         Problem::Crash if !f.evidence.is_empty() => tr!("The game crashed").into(),
         Problem::Crash => tr!("The game closed with an error").into(),
         Problem::LogsOff => tr!("The launch log is off").into(),
@@ -141,6 +148,24 @@ pub fn explanation(f: &Finding, r: &Report) -> String {
             "A wineserver of another Wine or Proton version still runs in this game's prefix, and the new one cannot start next to it."
         )
         .into(),
+        Problem::MinecraftWrongJava { needed } => tr!(
+            "The selected Java runtime is too old for this Minecraft version. Install Java {needed} or choose it in the instance settings.",
+            needed
+        ),
+        Problem::MinecraftOutOfMemory => tr!("Minecraft ran out of memory. Raise the instance's maximum memory.").into(),
+        Problem::MinecraftCorruptLibraries => {
+            tr!("A Minecraft library is missing or corrupt. Prepare the instance again so the files are downloaded and checked.").into()
+        }
+        Problem::MinecraftModLoadingFailed => {
+            tr!("A mod loader stopped before the game started. The lines above this message name the mod or dependency.").into()
+        }
+        Problem::MinecraftIncompatibleMods => {
+            tr!("The installed mods do not work together. The lines below this message name the conflicting mods.").into()
+        }
+        Problem::MinecraftGraphics => tr!("Minecraft could not get an OpenGL context from the graphics driver.").into(),
+        Problem::MinecraftLinuxGraphics => {
+            tr!("The Linux OpenGL driver or GLFW could not initialize. Check the graphics driver and OpenGL packages.").into()
+        }
         Problem::Crash if !f.evidence.is_empty() => {
             tr!("Wine reported a crash, with no known cause in the log. Another Proton version often helps, and ProtonDB has what worked for other players.").into()
         }

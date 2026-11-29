@@ -1,13 +1,15 @@
 //! Who opens `nxm://` (Nexus Mods) and `ror2mm://` (Thunderstore) links.
 //! Linux: the desktop entry that makes Heronited do it, and `xdg-mime` to read
 //! and set it. Windows: the schemes under `HKCU\Software\Classes`, for this
-//! user only. Either way they are only written when the user asks for it
-//! (Settings → Mods, the manager's first-run card), never at start.
+//! user only. At start Heronited registers itself only when nothing owns the
+//! schemes yet; when another program does (Vortex, r2modman), only the user's
+//! own click (Settings → Mods, the manager's first-run card) takes them over.
 //! All of it blocks: it runs off the UI thread.
 
 use gpui_kit::*;
+use heronite_data::DataPaths;
 
-use super::{ModsEvent, ModsService};
+use super::{HandlerState, ModsEvent, ModsService};
 
 #[cfg(not(windows))]
 use xdg::{read_state, register};
@@ -24,11 +26,12 @@ mod xdg {
 
     /// The entry of ours that opens the links.
     pub(super) const DESKTOP_FILE: &str = "com.heronite.rs-mods.desktop";
-    const SCHEMES: [&str; 2] = ["x-scheme-handler/nxm", "x-scheme-handler/ror2mm"];
+    const SCHEMES: [&str; 4] =
+        ["x-scheme-handler/nxm", "x-scheme-handler/ror2mm", "x-scheme-handler/modrinth", "x-scheme-handler/curseforge"];
 
     pub(super) fn entry_text(exe: &Path) -> String {
         format!(
-            "[Desktop Entry]\nType=Application\nName=Heronited (mods)\nComment=Opens the mod links of Nexus Mods and Thunderstore\nExec={} %u\nIcon=com.heronite.rs\nTerminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/nxm;x-scheme-handler/ror2mm;\n",
+            "[Desktop Entry]\nType=Application\nName=Heronited (mods)\nComment=Opens the mod links of Nexus Mods and Thunderstore\nExec={} %u\nIcon=com.heronite.rs\nTerminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/nxm;x-scheme-handler/ror2mm;x-scheme-handler/modrinth;x-scheme-handler/curseforge;\n",
             quote_exec_arg(&exe.to_string_lossy())
         )
     }
@@ -106,7 +109,9 @@ mod xdg {
             assert!(text.starts_with("[Desktop Entry]\nType=Application\nName=Heronited (mods)\n"), "{text}");
             assert!(text.contains("Exec=\"/opt/My Apps/heronite-rs\" %u\n"), "{text}");
             assert!(text.contains("NoDisplay=true\n"));
-            assert!(text.contains("MimeType=x-scheme-handler/nxm;x-scheme-handler/ror2mm;\n"));
+            assert!(text.contains(
+                "MimeType=x-scheme-handler/nxm;x-scheme-handler/ror2mm;x-scheme-handler/modrinth;x-scheme-handler/curseforge;\n"
+            ));
         }
 
         #[test]
@@ -151,7 +156,12 @@ mod classes {
 
     use crate::services::mods::HandlerState;
 
-    pub(super) const SCHEMES: [(&str, &str); 2] = [("nxm", "URL:Nexus Mods"), ("ror2mm", "URL:Thunderstore Mod Manager")];
+    pub(super) const SCHEMES: [(&str, &str); 4] = [
+        ("nxm", "URL:Nexus Mods"),
+        ("ror2mm", "URL:Thunderstore Mod Manager"),
+        ("modrinth", "URL:Modrinth"),
+        ("curseforge", "URL:CurseForge"),
+    ];
 
     /// The command line Windows runs for a link.
     pub(super) fn command(exe: &Path) -> String {
@@ -236,6 +246,34 @@ mod classes {
     }
 }
 
+/// Whether start may make Heronited the handler: only unowned schemes, and
+/// only where mods can be used at all. `Other` (Vortex, r2modman) is never
+/// taken over without the user's click.
+fn should_register_at_start(state: HandlerState, mods_available: bool) -> bool {
+    mods_available && state == HandlerState::None
+}
+
+/// At app start, already off the UI thread: takes unowned mod links. Windows
+/// limits this to the real data folder of a non-portable copy, like
+/// `system/protocol.rs`.
+pub(crate) fn sync_at_start(data_paths: &DataPaths) {
+    if !super::available() {
+        return;
+    }
+    #[cfg(windows)]
+    if !data_paths.is_default() || heronite_platform::dirs::portable_root().is_some() {
+        return;
+    }
+    #[cfg(not(windows))]
+    let _ = data_paths;
+    if !should_register_at_start(read_state(), true) {
+        return;
+    }
+    if let Err(e) = register(&crate::system::shortcuts::own_exe()) {
+        log::warn!("registering mod links at start: {e}");
+    }
+}
+
 impl ModsService {
     pub(super) fn read_handlers(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
@@ -270,5 +308,20 @@ impl ModsService {
             .ok();
         })
         .detach();
+    }
+}
+
+#[cfg(test)]
+mod start_tests {
+    use super::should_register_at_start;
+    use crate::services::mods::HandlerState;
+
+    #[test]
+    fn start_registers_only_unowned_schemes_where_mods_are_available() {
+        assert!(should_register_at_start(HandlerState::None, true));
+        assert!(!should_register_at_start(HandlerState::Ours, true));
+        assert!(!should_register_at_start(HandlerState::Other, true), "another manager is never taken over");
+        assert!(!should_register_at_start(HandlerState::Unknown, true));
+        assert!(!should_register_at_start(HandlerState::None, false));
     }
 }

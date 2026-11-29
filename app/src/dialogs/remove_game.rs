@@ -101,6 +101,8 @@ pub enum Origin {
     Client(Client),
     /// The Xbox app (Microsoft Store and PC Game Pass games).
     Xbox,
+    /// A Minecraft instance Heronited itself keeps in sync.
+    Minecraft,
 }
 
 /// The launcher (Heroic, Lutris, Bottles, Faugus, Playnite) or the store client a game
@@ -111,6 +113,9 @@ pub fn launcher_of(lib: &Library, app_name: &str) -> Option<Origin> {
     let meta = game.meta.as_ref()?;
     if meta.launch_kind == heronite_data::xbox::LAUNCH_KIND {
         return Some(Origin::Xbox);
+    }
+    if meta.launch_kind == heronite_data::minecraft::LAUNCH_KIND {
+        return Some(Origin::Minecraft);
     }
     match Client::from_id(&meta.source).filter(|_| meta.launch_kind == clients::LAUNCH_KIND) {
         Some(client) => Some(Origin::Client(client)),
@@ -133,6 +138,13 @@ pub fn note_removed(origin: Option<Origin>, app_name: &str, cx: &mut App) {
         Some(Origin::Xbox) => {
             let svc = crate::services::xbox_library(cx);
             svc.update(cx, |s, cx| s.note_removed(app_name, cx));
+        }
+        Some(Origin::Minecraft) => {
+            if let Some(svc) = crate::services::minecraft_started(cx) {
+                svc.update(cx, |s, cx| s.note_removed(app_name, cx));
+            } else if let Err(e) = heronite_data::minecraft::mark_removed(&DataPaths::detect(), app_name) {
+                log::warn!("Minecraft: could not remember that {app_name} was removed: {e:#}");
+            }
         }
         None => {}
     }

@@ -28,6 +28,7 @@ pub struct Pages {
     abandonware: Option<AnyView>,
     steam: Option<AnyView>,
     xbox: Option<AnyView>,
+    minecraft: Option<AnyView>,
     battlenet: Option<AnyView>,
     ea: Option<AnyView>,
     ubisoft: Option<AnyView>,
@@ -348,6 +349,7 @@ impl CollectionView {
                     | Page::Abandonware
                     | Page::Steam
                     | Page::Xbox
+                    | Page::Minecraft
                     | Page::BattleNet
                     | Page::Ea
                     | Page::Ubisoft
@@ -544,7 +546,7 @@ impl CollectionView {
             Page::Ea => set_client_shown::<pages::clients::EaKind>(&p.ea, false, cx),
             Page::Ubisoft => set_client_shown::<pages::clients::UbisoftKind>(&p.ubisoft, false, cx),
             Page::Rockstar => set_client_shown::<pages::clients::RockstarKind>(&p.rockstar, false, cx),
-            Page::Collection | Page::Epic | Page::Gog | Page::Amazon | Page::Abandonware | Page::Steam | Page::Xbox => {}
+            Page::Collection | Page::Epic | Page::Gog | Page::Amazon | Page::Abandonware | Page::Steam | Page::Xbox | Page::Minecraft => {}
         }
     }
 
@@ -627,6 +629,7 @@ impl CollectionView {
             Page::Abandonware => self.pages.abandonware.is_none(),
             Page::Steam => self.pages.steam.is_none(),
             Page::Xbox => self.pages.xbox.is_none(),
+            Page::Minecraft => self.pages.minecraft.is_none(),
             Page::BattleNet => self.pages.battlenet.is_none(),
             Page::Ea => self.pages.ea.is_none(),
             Page::Ubisoft => self.pages.ubisoft.is_none(),
@@ -687,6 +690,12 @@ impl CollectionView {
                 self.pages.subs.push(cx.subscribe_in(&v, window, Self::on_page_event));
                 self.pages.hooks.insert(Page::Xbox, crate::console::PadHook::new(&v));
                 self.pages.xbox = Some(v.into());
+            }
+            Page::Minecraft => {
+                let v = cx.new(|cx| pages::minecraft::MinecraftPage::new(ctx, window, cx));
+                self.pages.subs.push(cx.subscribe_in(&v, window, Self::on_page_event));
+                self.pages.hooks.insert(Page::Minecraft, crate::console::PadHook::new(&v));
+                self.pages.minecraft = Some(v.into());
             }
             Page::BattleNet => {
                 let v = cx.new(|cx| pages::clients::BattleNetPage::new(ctx, window, cx));
@@ -753,6 +762,9 @@ impl CollectionView {
         if Page::Xbox.available() {
             list::<pages::xbox::XboxPage>(Page::Xbox, &p.xbox, &ctx, cx, &mut out);
         }
+        if Page::Minecraft.available() {
+            list::<pages::minecraft::MinecraftPage>(Page::Minecraft, &p.minecraft, &ctx, cx, &mut out);
+        }
         list::<pages::clients::BattleNetPage>(Page::BattleNet, &p.battlenet, &ctx, cx, &mut out);
         list::<pages::clients::EaPage>(Page::Ea, &p.ea, &ctx, cx, &mut out);
         list::<pages::clients::UbisoftPage>(Page::Ubisoft, &p.ubisoft, &ctx, cx, &mut out);
@@ -787,6 +799,7 @@ impl CollectionView {
             Page::Abandonware => run::<pages::abandonware::AbandonwarePage>(&p.abandonware, id, window, cx),
             Page::Steam => run::<pages::steam::SteamPage>(&p.steam, id, window, cx),
             Page::Xbox => run::<pages::xbox::XboxPage>(&p.xbox, id, window, cx),
+            Page::Minecraft => run::<pages::minecraft::MinecraftPage>(&p.minecraft, id, window, cx),
             Page::BattleNet => run::<pages::clients::BattleNetPage>(&p.battlenet, id, window, cx),
             Page::Ea => run::<pages::clients::EaPage>(&p.ea, id, window, cx),
             Page::Ubisoft => run::<pages::clients::UbisoftPage>(&p.ubisoft, id, window, cx),
@@ -815,6 +828,7 @@ impl CollectionView {
             Page::Abandonware => modal::<pages::abandonware::AbandonwarePage>(&p.abandonware, cx),
             Page::Steam => modal::<pages::steam::SteamPage>(&p.steam, cx),
             Page::Xbox => modal::<pages::xbox::XboxPage>(&p.xbox, cx),
+            Page::Minecraft => modal::<pages::minecraft::MinecraftPage>(&p.minecraft, cx),
             Page::BattleNet => modal::<pages::clients::BattleNetPage>(&p.battlenet, cx),
             Page::Ea => modal::<pages::clients::EaPage>(&p.ea, cx),
             Page::Ubisoft => modal::<pages::clients::UbisoftPage>(&p.ubisoft, cx),
@@ -873,6 +887,7 @@ impl CollectionView {
             Page::Abandonware => close::<pages::abandonware::AbandonwarePage>(&p.abandonware, window, cx),
             Page::Steam => close::<pages::steam::SteamPage>(&p.steam, window, cx),
             Page::Xbox => close::<pages::xbox::XboxPage>(&p.xbox, window, cx),
+            Page::Minecraft => close::<pages::minecraft::MinecraftPage>(&p.minecraft, window, cx),
             Page::BattleNet => close::<pages::clients::BattleNetPage>(&p.battlenet, window, cx),
             Page::Ea => close::<pages::clients::EaPage>(&p.ea, window, cx),
             Page::Ubisoft => close::<pages::clients::UbisoftPage>(&p.ubisoft, window, cx),
@@ -987,6 +1002,7 @@ impl CollectionView {
                 }
             }
             PageEvent::Uninstall(key) => self.uninstall_game(key, window, cx),
+            PageEvent::Troubleshoot(key) => self.troubleshoot_launch(key, None, cx),
             PageEvent::ResetPanelWidths => self.reset_panel_widths(cx),
             PageEvent::AppearanceChanged => cx.notify(),
             PageEvent::ConsoleStartOptionsChanged => self.console_start_options_changed(),
@@ -1005,6 +1021,7 @@ impl CollectionView {
             Page::Abandonware => self.pages.abandonware.clone(),
             Page::Steam => self.pages.steam.clone(),
             Page::Xbox => self.pages.xbox.clone(),
+            Page::Minecraft => self.pages.minecraft.clone(),
             Page::BattleNet => self.pages.battlenet.clone(),
             Page::Ea => self.pages.ea.clone(),
             Page::Ubisoft => self.pages.ubisoft.clone(),
@@ -1028,6 +1045,7 @@ impl CollectionView {
             Page::Abandonware => self.pages.abandonware.clone(),
             Page::Steam => self.pages.steam.clone(),
             Page::Xbox => self.pages.xbox.clone(),
+            Page::Minecraft => self.pages.minecraft.clone(),
             Page::BattleNet => self.pages.battlenet.clone(),
             Page::Ea => self.pages.ea.clone(),
             Page::Ubisoft => self.pages.ubisoft.clone(),

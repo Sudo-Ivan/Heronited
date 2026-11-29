@@ -37,7 +37,6 @@
   "Nexus Mods API key": "Clave de API de Nexus Mods",
   "Nexus Mods account": "Cuenta de Nexus Mods",
   "Nexus Mods account, mod links, applying mods": "Cuenta de Nexus Mods, enlaces de mods, aplicar mods",
-  "Nexus Mods asks for your personal API key to download mods and look for their updates. It stays on this computer.": "Nexus Mods pide tu clave de API personal para descargar mods y buscar sus actualizaciones. Se queda en este equipo.",
   "Nexus Mods did not accept the key: {error}": "Nexus Mods no aceptó la clave: {error}",
   "Nexus Mods mod {id}": "Mod {id} de Nexus Mods",
   "Nexus Mods shows its \"Mod manager download\" button only when your preferences on the site allow it.": "Nexus Mods solo muestra su botón «Mod manager download» cuando tus preferencias en el sitio lo permiten.",
@@ -81,5 +80,9 @@
   "{path} is no longer there: add the mod once more": "{path} ya no está: añade el mod otra vez",
   "Install 7-Zip to install mods": "Instala 7-Zip para instalar mods",
   "Install the 7zip package (p7zip on some distributions) with your package manager.": "Instala el paquete 7zip (p7zip en algunas distribuciones) con tu gestor de paquetes.",
-  "Most Nexus Mods files are .7z or .rar archives, and this computer has no program that opens {kinds} files: mods would download and then fail to install. Install 7-Zip, then press Look again.": "La mayoría de los archivos de Nexus Mods son .7z o .rar, y este equipo no tiene ningún programa que abra archivos {kinds}: los mods se descargarían y luego fallaría su instalación. Instala 7-Zip y pulsa Buscar de nuevo."
+  "Most Nexus Mods files are .7z or .rar archives, and this computer has no program that opens {kinds} files: mods would download and then fail to install. Install 7-Zip, then press Look again.": "La mayoría de los archivos de Nexus Mods son .7z o .rar, y este equipo no tiene ningún programa que abra archivos {kinds}: los mods se descargarían y luego fallaría su instalación. Instala 7-Zip y pulsa Buscar de nuevo.",
+  "Sign in with Nexus Mods": "Iniciar sesión con Nexus Mods",
+  "Waiting for Nexus Mods…": "Esperando a Nexus Mods…",
+  "Cancel Nexus Mods sign-in": "Cancelar inicio de sesión de Nexus Mods",
+  "Connect with Nexus Mods to download mods and look for their updates. Sign in or paste your personal API key. It stays on this computer.": "Conecta con Nexus Mods para descargar mods y buscar sus actualizaciones. Inicia sesión o pega tu clave de API personal. Se queda en este ordenador."
 }

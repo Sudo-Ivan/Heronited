@@ -80,8 +80,8 @@ pub struct Prep<'a> {
     pub net: &'a dyn Net,
     pub spawner: &'a dyn Spawner,
     pub cloud: Option<&'a dyn CloudSync>,
-    pub cancel: &'a dyn Fn() -> bool,
-    pub notify: &'a dyn Fn(Notice),
+    pub cancel: &'a (dyn Fn() -> bool + Send + Sync),
+    pub notify: &'a (dyn Fn(Notice) + Send + Sync),
 }
 
 /// How long an installer stopped by a cancel or a timeout gets to exit
@@ -328,6 +328,11 @@ impl Prep<'_> {
         if let Some(saves) = &spec.cloud_saves {
             self.sync_saves(app_name, saves, "--skip-download", "uploaded");
         }
+        if let Some(minecraft) = &spec.minecraft {
+            if minecraft.backup_after_exit {
+                crate::prepare_minecraft::backup_worlds(self, minecraft);
+            }
+        }
     }
 }
 
@@ -412,7 +417,7 @@ pub(crate) mod tests {
         probe: &'a FakeProbe,
         net: &'a FakeNet,
         cloud: Option<&'a dyn CloudSync>,
-        sink: &'a dyn Fn(Notice),
+        sink: &'a (dyn Fn(Notice) + Send + Sync),
     ) -> Prep<'a> {
         Prep { paths: &fx.paths, probe, net, spawner: &fx.spawner, cloud, cancel: &|| false, notify: sink }
     }

@@ -13,6 +13,7 @@ pub mod gameyfin;
 pub mod hidden_lock;
 pub mod launch_blocker;
 pub mod launcher_imports;
+pub mod minecraft;
 pub mod mods;
 pub mod proton_setup;
 pub mod replay;
@@ -121,6 +122,25 @@ pub fn steam_library(cx: &mut App) -> Entity<steam_library::SteamLibrary> {
     }
     let entity = cx.new(|cx| steam_library::SteamLibrary::new(DataPaths::detect(), cx));
     cx.set_global(SteamLibraryGlobal(entity.clone()));
+    entity
+}
+
+struct MinecraftGlobal(Entity<minecraft::MinecraftService>);
+impl Global for MinecraftGlobal {}
+
+/// The Minecraft service when something started it already.
+#[allow(dead_code)]
+pub fn minecraft_started(cx: &App) -> Option<Entity<minecraft::MinecraftService>> {
+    cx.try_global::<MinecraftGlobal>().map(|g| g.0.clone())
+}
+
+/// Minecraft instances, accounts, versions and Java runtimes.
+pub fn minecraft(cx: &mut App) -> Entity<minecraft::MinecraftService> {
+    if let Some(g) = cx.try_global::<MinecraftGlobal>() {
+        return g.0.clone();
+    }
+    let entity = cx.new(|cx| minecraft::MinecraftService::new(DataPaths::detect(), cx));
+    cx.set_global(MinecraftGlobal(entity.clone()));
     entity
 }
 

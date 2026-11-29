@@ -17,5 +17,8 @@
   "{host} answered with HTTP {status}": "{host} respondió con HTTP {status}",
   "{host} asks to wait: too many requests": "{host} pide esperar: demasiadas solicitudes",
   "{host} refused the request (HTTP {status})": "{host} rechazó la solicitud (HTTP {status})",
-  "{host} sent an answer Heronited does not understand: {error}": "{host} envió una respuesta que Heronited no entiende: {error}"
+  "{host} sent an answer Heronited does not understand: {error}": "{host} envió una respuesta que Heronited no entiende: {error}",
+  "Could not reach Nexus Mods sign-in: {error}": "No se pudo conectar con el inicio de sesión de Nexus Mods: {error}",
+  "Nexus Mods sign-in did not finish in time": "El inicio de sesión de Nexus Mods no terminó a tiempo",
+  "Nexus Mods sign-in failed: {error}": "Error al iniciar sesión en Nexus Mods: {error}"
 }

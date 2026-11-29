@@ -112,6 +112,12 @@ fn build_sideload(
         return crate::xbox::build(probe, game, m);
     }
 
+    // Minecraft Java Edition: the launch thread resolves and downloads the
+    // instance before it writes the final Java command.
+    if let Some(m) = meta.filter(|m| m.launch_kind == heronite_data::minecraft::LAUNCH_KIND) {
+        return crate::minecraft::build(ctx, probe, game, m);
+    }
+
     // 2. Local executables (tryLaunchNativeLocalGame, else Heroic's launchGame).
     if is_executable_game(game, meta) {
         if is_browser_game(game) {

@@ -331,6 +331,7 @@ impl ModsService {
             game.info.thunderstore = new.thunderstore.clone();
             game.info.profile = Profile::of(&new, game.info.known);
         }
+        self.load_tracked_games(cx);
         self.find_links(game_key, false, cx);
     }
 

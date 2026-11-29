@@ -1,5 +1,7 @@
 //! The data a plan is made of: commands, stop specs, prep specs and [`LaunchPlan`].
 
+use std::path::PathBuf;
+
 use serde::{Deserialize, Serialize};
 
 use crate::env::Env;
@@ -163,6 +165,21 @@ pub struct SteamExtras {
     pub companions: Vec<CompanionPlan>,
 }
 
+/// What preparing a Minecraft launch resolves and downloads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MinecraftPrep {
+    /// `<data>/minecraft`.
+    pub root: PathBuf,
+    pub instance: heronite_minecraft::Instance,
+    pub account: heronite_minecraft::Account,
+    /// The instance's Java override, else the Minecraft preference's.
+    pub java_override: Option<PathBuf>,
+    /// Local world backups wanted around this launch, with the retention count.
+    pub backup_before_launch: bool,
+    pub backup_after_exit: bool,
+    pub backup_keep: usize,
+}
+
 /// Work around a launch that needs the network, the tools folder or the
 /// Wine prefix (run by [`crate::prepare`] on the launch thread).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -186,6 +203,8 @@ pub struct PrepSpec {
     /// `EpicGamesLauncher.exe` so `LEGENDARY_WRAPPER_EXE` can run the game
     /// under it (see [`crate::fake_epic`]).
     pub fake_epic_exe: bool,
+    /// Minecraft files, loader and Java runtime resolved before `command`.
+    pub minecraft: Option<MinecraftPrep>,
 }
 
 /// What a game needs the first time it runs in a Wine prefix (the prefix

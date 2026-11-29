@@ -63,6 +63,7 @@ pub(super) fn play_summary(game: &Game) -> String {
     match (game.runner.as_str(), game.launch_kind.as_deref()) {
         _ if game.steam_launch_id.is_some() => tr!("Starts through Steam."),
         (_, Some("emulator")) => tr!("Starts the ROM in its emulator."),
+        (_, Some(heronite_data::minecraft::LAUNCH_KIND)) => tr!("Starts as a Minecraft instance."),
         ("legendary", _) => tr!("Starts through Epic Games."),
         ("gog", _) => tr!("Starts through GOG."),
         ("nile", _) => tr!("Starts through Amazon Games."),

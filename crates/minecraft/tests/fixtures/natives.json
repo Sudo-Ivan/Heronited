@@ -1,0 +1,24 @@
+{
+  "id": "1.7.10",
+  "type": "release",
+  "mainClass": "net.minecraft.client.main.Main",
+  "minecraftArguments": "--username ${auth_player_name}",
+  "libraries": [
+    {
+      "name": "org.lwjgl:lwjgl:2.9.1",
+      "natives": {"linux": "natives-linux", "windows": "natives-windows", "osx": "natives-osx"},
+      "rules": [{"action": "allow"}],
+      "downloads": {
+        "artifact": {"path": "org/lwjgl/lwjgl.jar", "url": "https://example/lwjgl.jar", "sha1": "a", "size": 1},
+        "classifiers": {
+          "natives-linux": {"path": "org/lwjgl/lwjgl-natives-linux.jar", "url": "https://example/lwjgl-linux.jar", "sha1": "b", "size": 1},
+          "natives-windows": {"path": "org/lwjgl/lwjgl-natives-windows.jar", "url": "https://example/lwjgl-windows.jar", "sha1": "c", "size": 1}
+        }
+      },
+      "extract": {"exclude": ["META-INF/"]}
+    }
+  ],
+  "assetIndex": {"id": "1.7.10", "sha1": "aaa", "size": 1, "totalSize": 1, "url": "https://example/index.json"},
+  "downloads": {"client": {"url": "https://example/client.jar", "sha1": "ccc", "size": 1}},
+  "javaVersion": {"component": "jre-legacy", "majorVersion": 8}
+}

@@ -233,6 +233,24 @@ impl ModsDialog {
                 }))
         });
 
+        let tracking = match &m.source {
+            ModSource::Nexus { domain, mod_id, .. } => v
+                .account
+                .as_ref()
+                .and_then(|_| v.tracked_ready.contains(domain).then(|| v.tracked.get(&(domain.clone(), *mod_id)).copied().unwrap_or(false)))
+                .map(|on| {
+                    let domain = domain.clone();
+                    let mod_id = *mod_id;
+                    let label = if on { tr!("Untrack") } else { tr!("Track") };
+                    button_sm(SharedString::from(format!("mods-tracked-{id}")), ButtonKind::Glass, label).on_click(cx.listener(
+                        move |this, _, _, cx| {
+                            this.service.update(cx, |s, cx| s.set_tracked(&domain, mod_id, !on, cx));
+                        },
+                    ))
+                }),
+            _ => None,
+        };
+
         let more = {
             let id = id.clone();
             div()
@@ -271,6 +289,7 @@ impl ModsDialog {
                         .child(div().flex().flex_col().flex_1().min_w_0().gap(px(3.)).child(title).child(meta)),
                 )
                 .children(update)
+                .children(tracking)
                 .child(more),
         );
         if checking {

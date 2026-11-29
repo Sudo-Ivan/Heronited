@@ -53,6 +53,7 @@ mod metadata_menu;
 mod metadata_pill;
 mod metadata_review;
 mod metadata_ui;
+mod minecraft;
 mod mods;
 mod nav;
 mod onboarding;
@@ -530,6 +531,7 @@ impl CollectionView {
         this.watch_library_sync(cx);
         this.init_metadata(window, cx);
         this.init_mods(window, cx);
+        this.init_minecraft(window, cx);
         this.spawn_disk_watch(cx);
         this.spawn_debug_browse(cx);
         this

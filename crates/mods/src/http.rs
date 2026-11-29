@@ -187,6 +187,41 @@ pub fn get_json_reply<T: DeserializeOwned>(url: &str, headers: &[(&str, &str)]) 
     read_json(url, resp)
 }
 
+/// POST or DELETE `body` as `application/x-www-form-urlencoded` and read the
+/// answer as text, keeping its headers (rate limits).
+pub fn form_reply(url: &str, headers: &[(&str, &str)], body: &str, delete: bool) -> Result<Reply<String>, HttpError> {
+    let resp = if delete {
+        // ureq's typed builder sends no body with DELETE, while this API asks
+        // for one. `Agent::run` is the crate's own way around that typestate.
+        let mut b = ureq::http::Request::builder().method("DELETE").uri(url);
+        for (k, v) in headers {
+            b = b.header(*k, *v);
+        }
+        let req = b
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .body(body.as_bytes().to_vec())
+            .map_err(|e| HttpError::unexpected(url, e))?;
+        let agent = agent();
+        let req = agent.configure_request(req).http_status_as_error(false).timeout_global(Some(JSON_TIMEOUT)).build();
+        agent.run(req).map_err(|e| HttpError::network(url, e))?
+    } else {
+        let mut req = agent().post(url).header("Content-Type", "application/x-www-form-urlencoded");
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        req.config()
+            .http_status_as_error(false)
+            .timeout_global(Some(JSON_TIMEOUT))
+            .build()
+            .send(body.as_bytes())
+            .map_err(|e| HttpError::network(url, e))?
+    };
+    let mut resp = check(url, resp)?;
+    let headers = resp.headers().clone();
+    let text = resp.body_mut().with_config().limit(JSON_LIMIT).read_to_string().map_err(|e| HttpError::network(url, e))?;
+    Ok(Reply { value: text, headers })
+}
+
 /// POST `body` as JSON to `url` and parse the JSON answer.
 pub fn post_json<B: Serialize, T: DeserializeOwned>(url: &str, headers: &[(&str, &str)], body: &B) -> Result<T, HttpError> {
     let text = serde_json::to_string(body).map_err(|e| HttpError::unexpected(url, e))?;

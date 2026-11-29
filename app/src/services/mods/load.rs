@@ -58,6 +58,7 @@ impl ModsService {
                         steam_overrides_missing: kept.and_then(|g| g.steam_overrides_missing),
                     },
                 );
+                s.load_tracked_games(cx);
                 cx.emit(ModsEvent::Changed { game_key: key.clone() });
                 s.recheck(&key, cx);
                 s.find_links(&key, true, cx);
@@ -111,6 +112,7 @@ impl ModsService {
                         s.save_later(&key, cx);
                     }
                 }
+                s.load_tracked_games(cx);
                 cx.emit(ModsEvent::Changed { game_key: key });
             })
             .ok();

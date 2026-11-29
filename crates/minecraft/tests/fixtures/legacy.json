@@ -1,0 +1,25 @@
+{
+  "id": "1.7.10",
+  "type": "release",
+  "releaseTime": "2014-05-14T17:29:23+00:00",
+  "mainClass": "net.minecraft.client.main.Main",
+  "minecraftArguments": "--username ${auth_player_name} --session ${auth_session} --gameDir ${game_directory}",
+  "libraries": [
+    {
+      "name": "com.example:legacy:1.0",
+      "downloads": {
+        "artifact": {
+          "path": "com/example/legacy/1.0/legacy-1.0.jar",
+          "url": "https://libraries.example/legacy.jar",
+          "sha1": "abc",
+          "size": 10
+        }
+      },
+      "rules": [{"action": "allow"}]
+    }
+  ],
+  "assetIndex": {"id": "1.7.10", "sha1": "aaa", "size": 100, "totalSize": 500, "url": "https://example/index.json"},
+  "downloads": {"client": {"url": "https://example/client.jar", "sha1": "ccc", "size": 100}},
+  "javaVersion": {"component": "jre-legacy", "majorVersion": 8},
+  "inheritsFrom": null
+}

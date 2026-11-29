@@ -112,7 +112,11 @@ fn read(link: &str) -> Result<Target, String> {
 fn resolve(paths: &DataPaths, root: &ModsRoot, targets: Vec<Target>) -> Result<(Arc<Library>, Vec<Resolved>), String> {
     let library = Library::load_with(paths, false).map_err(|e| tr!("Could not read the Collection: {error}", error = format!("{e:#}")))?;
     let library = Arc::new(library);
-    let installed: Vec<_> = library.games.iter().filter(|g| g.installed && g.launch_kind.as_deref() != Some("emulator")).collect();
+    let installed: Vec<_> = library
+        .games
+        .iter()
+        .filter(|g| g.installed && !matches!(g.launch_kind.as_deref(), Some("emulator" | heronite_data::minecraft::LAUNCH_KIND)))
+        .collect();
     let with_lists: Vec<String> = store::game_keys(root);
     let own_links: Vec<GameLinks> = installed
         .iter()

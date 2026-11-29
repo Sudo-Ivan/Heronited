@@ -30,6 +30,7 @@ struct Case {
     system: System,
     failed: bool,
     can_repair: bool,
+    minecraft: bool,
 }
 
 impl Case {
@@ -44,6 +45,7 @@ impl Case {
             system: System { max_map_count: Some(MAX_MAP_COUNT), ..Default::default() },
             failed: true,
             can_repair: false,
+            minecraft: false,
         }
     }
 
@@ -58,6 +60,7 @@ impl Case {
             system: &self.system,
             failed: self.failed,
             can_repair: self.can_repair,
+            minecraft: self.minecraft,
         })
     }
 }

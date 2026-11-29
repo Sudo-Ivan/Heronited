@@ -32,6 +32,7 @@ heronite-metadata-ext = { path = "../crates/metadata-ext" }
 serde_json.workspace = true
 heronite-media = { path = "../crates/media" }
 heronite-mods = { path = "../crates/mods" }
+heronite-minecraft = { path = "../crates/minecraft" }
 heronite-platform = { path = "../crates/platform" }
 heronite-overlay = { path = "../crates/overlay" }
 heronite-emulation = { path = "../crates/emulation" }
@@ -47,6 +48,7 @@ heronite-gog = { path = "../crates/gog" }
 heronite-amazon = { path = "../crates/amazon" }
 heronite-abandonware = { path = "../crates/abandonware" }
 heronite-update = { path = "../crates/update" }
+base64 = "0.23"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "ico"] }
 smallvec = "1"
 indexmap = "2"

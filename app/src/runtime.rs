@@ -219,7 +219,9 @@ impl GameRuntime {
             None => {
                 // Mods are mounted after the plan is built: their files count as the game's.
                 // Where mods are off (Windows, the Flatpak) the plan sees the system as it is.
-                let mods_probe = crate::services::mods::available().then(|| crate::services::mods::ModsProbe::for_game(&self.paths, game));
+                let mods_probe = (crate::services::mods::available()
+                    && game.launch_kind.as_deref() != Some(heronite_data::minecraft::LAUNCH_KIND))
+                .then(|| crate::services::mods::ModsProbe::for_game(&self.paths, game));
                 let probe: &dyn heronite_launch::probe::Probe = match &mods_probe {
                     Some(p) => p,
                     None => &SystemProbe,
@@ -427,7 +429,7 @@ pub fn toggle_tool_blocking(
     settings: &heronite_launch::settings::GameSettings,
     tool: heronite_launch::tools::Tool,
     action: heronite_launch::dxvk::Action,
-    progress: &dyn Fn(String),
+    progress: &(dyn Fn(String) + Sync),
 ) -> Result<heronite_launch::dxvk::Outcome, String> {
     let ctx = PlanContext::load(paths);
     let (net, spawner, never) = (SystemNet, SystemSpawner::default(), || false);

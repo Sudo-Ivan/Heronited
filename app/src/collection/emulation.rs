@@ -16,6 +16,7 @@ use super::CollectionView;
 use crate::dialogs::launch_state::{LaunchStateDialog, StateRow, ThumbRaw};
 use crate::dialogs::pick_rom::PickRomDialog;
 use crate::dialogs::scan_roms::{ScanInitial, ScanRomsDialog};
+use crate::services::minecraft::MinecraftEvent;
 use crate::services::steam_library::SteamLibraryEvent;
 use crate::services::xbox_library::XboxLibraryEvent;
 use heronite_i18n::{tr, trn};
@@ -223,6 +224,7 @@ impl CollectionView {
                 if heronite_platform::supported(heronite_platform::Feature::XboxStore) {
                     crate::services::xbox_library(cx).update(cx, |s, cx| s.sync_quietly(cx));
                 }
+                crate::services::minecraft(cx).update(cx, |s, cx| s.sync_collection(cx));
                 // `reload` skips when a reload is in flight.
                 this.refreshing = false;
                 this.after_rom_scan(res, false, cx);
@@ -318,6 +320,25 @@ impl CollectionView {
             }
         })
         .detach();
+        {
+            let minecraft = crate::services::minecraft(cx);
+            cx.subscribe(&minecraft, |this, _, ev: &MinecraftEvent, cx| {
+                let MinecraftEvent::Synced(report) = ev else { return };
+                if report.added > 0 {
+                    let text = trn!(
+                        report.added,
+                        "Added {n} game from {launcher}",
+                        "Added {n} games from {launcher}",
+                        launcher = heronite_data::minecraft::NAME
+                    );
+                    this.show_toast(text, false, cx);
+                }
+                if report.added + report.updated + report.removed > 0 {
+                    this.reload(cx);
+                }
+            })
+            .detach();
+        }
         if heronite_platform::supported(heronite_platform::Feature::XboxStore) {
             let xbox = crate::services::xbox_library(cx);
             cx.subscribe(&xbox, |this, _, ev: &XboxLibraryEvent, cx| {

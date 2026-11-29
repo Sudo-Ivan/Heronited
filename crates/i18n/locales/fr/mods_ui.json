@@ -130,5 +130,9 @@
   "{n} mod": "{n} mod",
   "{n} mods": "{n} mods",
   "{n} results": "{n} résultats",
-  "{total} · {on} on": "{total} · {on} activés"
+  "{total} · {on} on": "{total} · {on} activés",
+  "Track": "Suivre",
+  "Untrack": "Ne plus suivre",
+  "Approve Heronited on the Nexus Mods page that opened.": "Approuvez Heronited sur la page Nexus Mods qui s'est ouverte.",
+  "Sign in to download from Nexus Mods and track mods. You can still paste an API key in Settings.": "Connectez-vous pour télécharger depuis Nexus Mods et suivre des mods. Vous pouvez toujours coller une clé d'API dans les paramètres."
 }

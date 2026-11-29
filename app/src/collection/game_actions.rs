@@ -263,7 +263,7 @@ impl CollectionView {
         // Emulated games have no mods; console mode builds no manager.
         if crate::services::mods::available()
             && game.installed
-            && game.launch_kind.as_deref() != Some("emulator")
+            && !matches!(game.launch_kind.as_deref(), Some("emulator" | heronite_data::minecraft::LAUNCH_KIND))
             && !crate::console::active()
         {
             v.push(item(
@@ -285,6 +285,7 @@ impl CollectionView {
                         | heronite_data::launchers::LAUNCH_KIND
                         | heronite_data::clients::LAUNCH_KIND
                         | heronite_data::xbox::LAUNCH_KIND
+                        | heronite_data::minecraft::LAUNCH_KIND
                 )
             )
         {

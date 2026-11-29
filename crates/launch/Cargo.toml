@@ -7,6 +7,7 @@ description = "Game launching, playtime tracking and session recording compatibl
 
 [dependencies]
 heronite-data = { path = "../data" }
+heronite-minecraft = { path = "../minecraft" }
 heronite-i18n = { path = "../i18n" }
 heronite-platform = { path = "../platform" }
 serde = { version = "1", features = ["derive"] }
@@ -41,6 +42,10 @@ required-features = ["manual-tests"]
 
 [[test]]
 name = "real_launch_speed"
+required-features = ["manual-tests"]
+
+[[test]]
+name = "real_minecraft"
 required-features = ["manual-tests"]
 
 [[test]]

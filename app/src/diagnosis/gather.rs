@@ -67,6 +67,7 @@ pub fn gather(paths: &DataPaths, game: &CollectionGame, ended: Option<Ended>, lo
         system: &system,
         failed,
         can_repair: game.installed && matches!(game.runner.as_str(), "legendary" | "gog" | "nile"),
+        minecraft: game.launch_kind.as_deref() == Some(heronite_data::minecraft::LAUNCH_KIND),
     });
     // A switch needs a Proton to switch to.
     for f in &mut findings {

@@ -45,6 +45,7 @@ pub mod launchers;
 pub mod library;
 pub mod maintenance;
 pub mod migrate;
+pub mod minecraft;
 pub mod onboarding;
 pub mod organize;
 pub mod overlay_prefs;

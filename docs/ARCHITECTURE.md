@@ -48,6 +48,9 @@ app (bin heronite-rs) ── GPUI UI, desktop integration
  │                      Xbox app installs (Windows packages): found
  │                      among the user's packages, kept in the
  │                      Collection                                   → data, platform
+ ├─ heronite-minecraft  Minecraft instances: Mojang versions, libraries,
+ │                      assets, Java runtimes, offline accounts and
+ │                      launch plans                               → data
  ├─ heronite-import     games of Heroic, Lutris, Bottles, Faugus and Playnite
  │                      brought into the Collection                  → data
  ├─ heronite-installer  games from YAML install scripts              → data, launch, emulation

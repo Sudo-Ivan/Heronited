@@ -147,6 +147,17 @@ pub(super) fn run_process(shared: &Shared, log: &Arc<GameLog>, req: &LaunchReque
         Flow::Fail(message) => return fail(shared, log, req, message),
     }
     steps.done("Wine tools and anti-cheat runtimes");
+    // Minecraft's Java path, classpath and version arguments exist only
+    // after its files, loader and runtime are resolved here.
+    let minecraft_command = match plan.prep.minecraft.as_ref() {
+        Some(spec) => match crate::prepare_minecraft::command(&prep, spec) {
+            crate::prepare_minecraft::Outcome::Command(command) => Some(command),
+            crate::prepare_minecraft::Outcome::Cancelled => return finish_aborted(shared, log, req),
+            crate::prepare_minecraft::Outcome::Fail(message) => return fail(shared, log, req, message),
+        },
+        None => None,
+    };
+    steps.done("Minecraft preparation");
     let fake_epic_wrapper = match prep.fake_epic_exe(&plan.prep) {
         crate::fake_epic::FakeEpicOutcome::Use(w) => Some(w),
         crate::fake_epic::FakeEpicOutcome::Skip => None,
@@ -172,9 +183,15 @@ pub(super) fn run_process(shared: &Shared, log: &Arc<GameLog>, req: &LaunchReque
     steps.done("script before launch");
     // Last, so nothing the preparation writes into the game's folder lands in
     // the overwrite folder. Held until this function returns.
-    let mods = match apply_mods(shared, log, req, control) {
-        Ok(m) => m,
-        Err(notice) => return fail(shared, log, req, notice),
+    // Minecraft Java Edition is native and its mod loaders are Java mods:
+    // the Windows-game overlay of the mods service never applies to it.
+    let mods = if plan.prep.minecraft.is_some() {
+        None
+    } else {
+        match apply_mods(shared, log, req, control) {
+            Ok(m) => m,
+            Err(notice) => return fail(shared, log, req, notice),
+        }
     };
     if cancelled() {
         return finish_aborted(shared, log, req);
@@ -187,7 +204,7 @@ pub(super) fn run_process(shared: &Shared, log: &Arc<GameLog>, req: &LaunchReque
         return session.run(handoff, client);
     }
     // MangoHud's limit moves into a file of ours so the overlay can change it.
-    let mut command = plan.command.clone();
+    let mut command = minecraft_command.unwrap_or_else(|| plan.command.clone());
     if let Some(wrapper) = fake_epic_wrapper {
         command.env.insert(crate::fake_epic::WRAPPER_ENV_KEY.into(), wrapper);
     }
@@ -234,7 +251,7 @@ pub(super) fn run_process(shared: &Shared, log: &Arc<GameLog>, req: &LaunchReque
             if let Some(exe) = &gpu_exe {
                 put_back_gpu_preference(shared, &*services.gpu_registry, log, exe);
             }
-            let program = &plan.command.program;
+            let program = &command.program;
             let notice =
                 Notice::warn(format!("could not start {program}: {e}"), tr!("could not start {program}: {error}", program, error = e));
             return fail(shared, log, req, notice);

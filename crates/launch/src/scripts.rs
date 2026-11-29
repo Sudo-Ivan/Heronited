@@ -67,8 +67,12 @@ pub fn script_command(probe: &dyn Probe, game: &GameInfo, settings: &GameSetting
 /// Adds the game's scripts to a plan that spawns a process.
 pub fn attach(plan: &mut LaunchPlan, probe: &dyn Probe, game: &GameInfo, settings: &GameSettings) {
     if let Some(process) = plan.process_mut() {
-        process.before_script = script_command(probe, game, settings, ScriptKind::Before);
-        process.after_script = script_command(probe, game, settings, ScriptKind::After);
+        if process.before_script.is_none() {
+            process.before_script = script_command(probe, game, settings, ScriptKind::Before);
+        }
+        if process.after_script.is_none() {
+            process.after_script = script_command(probe, game, settings, ScriptKind::After);
+        }
     }
 }
 

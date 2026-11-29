@@ -113,6 +113,10 @@ impl DataPaths {
     pub fn xbox(&self) -> PathBuf {
         self.j("local_library/xbox.json")
     }
+    /// Minecraft launch preferences (`minecraft::MinecraftPrefs`).
+    pub fn minecraft(&self) -> PathBuf {
+        self.j("local_library/minecraft.json")
+    }
     pub fn sessions(&self) -> PathBuf {
         self.j("local_library/sessions.json")
     }

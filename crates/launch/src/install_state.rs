@@ -50,6 +50,12 @@ pub fn next_install_state(
         };
     }
 
+    // Minecraft is installed as an instance even before its version files are
+    // downloaded: the launch prepares them.
+    if meta.launch_kind == heronite_data::minecraft::LAUNCH_KIND {
+        return InstallState { is_installed: game.is_installed, executable: String::new() };
+    }
+
     // Installed in the launcher, store client or Xbox app it came from (their
     // sync says so; there is no executable), while its folder is there.
     if matches!(
@@ -393,6 +399,10 @@ mod tests {
             assert!(!state(&installed(Some("/pfx/drive_c/Games/Gone"))).is_installed, "{kind}: its folder is gone");
             assert!(!state(&game("")).is_installed, "{kind}: not installed in the sync");
         }
+
+        let meta = LocalGameMeta { launch_kind: heronite_data::minecraft::LAUNCH_KIND.into(), ..Default::default() };
+        let state = next_install_state(&ctx(), &probe, &installed(Some("/gone")), &meta, &HashSet::new(), None);
+        assert_eq!(state, InstallState { is_installed: true, executable: String::new() });
     }
 
     #[test]

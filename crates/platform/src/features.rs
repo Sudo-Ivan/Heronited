@@ -85,10 +85,13 @@ pub enum Feature {
     /// The mods of a game (`docs/MODS.md`): its manager, Settings → Mods,
     /// the mod sites' links and applying the mods when the game starts.
     Mods,
+    /// Minecraft Java Edition instances, accounts, Java runtimes and the
+    /// Minecraft page.
+    Minecraft,
 }
 
 impl Feature {
-    pub const ALL: [Feature; 24] = [
+    pub const ALL: [Feature; 25] = [
         Feature::Wine,
         Feature::EpicStore,
         Feature::GogStore,
@@ -113,6 +116,7 @@ impl Feature {
         Feature::Capture,
         Feature::XboxStore,
         Feature::Mods,
+        Feature::Minecraft,
     ];
 
     /// Its name in `HERONITE_FEATURES`.
@@ -142,6 +146,7 @@ impl Feature {
             Feature::Capture => "capture",
             Feature::XboxStore => "xbox",
             Feature::Mods => "mods",
+            Feature::Minecraft => "minecraft",
         }
     }
 }
@@ -195,7 +200,8 @@ const fn built_in(feature: Feature) -> bool {
         | Feature::StoreClients
         | Feature::LauncherImports
         | Feature::SteamGameSettings
-        | Feature::XboxStore => true,
+        | Feature::XboxStore
+        | Feature::Minecraft => true,
         Feature::Overlay => cfg!(windows),
         // Mods on Windows wait until mod archives open without 7-Zip or
         // bsdtar on the PATH, and the game folder is put back reliably.
