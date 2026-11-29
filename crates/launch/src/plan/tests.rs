@@ -596,7 +596,7 @@ fn native_emulator_gets_its_rom_and_stop_pattern() {
     assert_eq!(process.command.program, "/emu/pcsx2.AppImage");
     assert_eq!(process.command.args, ["/roms/b.iso"]);
     assert_eq!(process.command.cwd.as_deref(), Some("/emu"));
-    assert!(process.command.env.is_empty());
+    assert_eq!(process.command.env.get("APPIMAGE_EXTRACT_AND_RUN").map(String::as_str), Some("1"));
     assert_eq!(process.stop.kill_patterns, ["pcsx2.AppImage"]);
 }
 
@@ -608,6 +608,7 @@ fn open_emulator_runs_it_without_a_game() {
     assert_eq!(c.program, "/emu/pcsx2.AppImage");
     assert!(c.args.is_empty());
     assert_eq!(c.cwd.as_deref(), Some("/emu"));
+    assert_eq!(c.env.get("APPIMAGE_EXTRACT_AND_RUN").map(String::as_str), Some("1"));
 
     let flatpak = UserEmulator { launch_kind: "flatpak".into(), flatpak_id: Some("net.rpcs3.RPCS3".into()), ..Default::default() };
     let c = open_emulator_command(&ctx(json!({})), &probe, &settings(json!({})), &flatpak);

@@ -77,7 +77,7 @@ pub fn open_emulator_command(ctx: &PlanContext, probe: &dyn Probe, settings: &Ga
     if runs_under_wine(e.launch_kind == "wine", &e.executable) {
         return crate::wine_tools::run_exe_command(ctx, probe, settings, &e.executable, &[]).map(|t| t.command);
     }
-    Ok(Command { program: e.executable.clone(), args: vec![], env: Env::new(), cwd: Some(e.folder()) })
+    Ok(Command { program: e.executable.clone(), args: vec![], env: launch_env(&e.executable), cwd: Some(e.folder()) })
 }
 
 /// Whether an emulator runs through Wine: one set up as a Windows program or
