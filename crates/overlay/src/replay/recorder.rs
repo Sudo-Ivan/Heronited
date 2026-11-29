@@ -45,9 +45,10 @@ pub enum Program {
 }
 
 impl Program {
-    /// The installed one: the system's first, else the Flatpak. Blocking.
+    /// The installed one: on PATH, beside this program (the Flatpak and the
+    /// AppImage ship it there), else the Flatpak. Blocking.
     pub fn find() -> Option<Program> {
-        if let Some(path) = in_path(BINARY) {
+        if let Some(path) = in_path(BINARY).or_else(|| beside_self(BINARY)) {
             return Some(Program::Native(path));
         }
         in_path("flatpak")?;
@@ -97,6 +98,13 @@ impl Program {
 
 fn in_path(name: &str) -> Option<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH")?).map(|d| d.join(name)).find(|p| p.is_file())
+}
+
+/// The copy shipped next to Heronited, in the Flatpak and the AppImage.
+fn beside_self(name: &str) -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let path = exe.parent()?.join(name);
+    path.is_file().then_some(path)
 }
 
 /// Variables of the app's own packaging (an AppImage's libraries) or of a

@@ -118,10 +118,10 @@ jobs:
           sudo curl -fsSL -o /usr/local/bin/appimagetool \
             https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           sudo chmod +x /usr/local/bin/appimagetool
-          # zsyncmake writes the .zsync of the update information; patchelf
-          # points the app at the libraries the AppImage bundles. bison,
-          # ninja and meson build its libxkbcommon (scripts/xkbcommon.sh).
-          sudo apt-get install -y --no-install-recommends zsync patchelf bison ninja-build
+          # zsyncmake writes the .zsync. patchelf points the app at the
+          # libraries the AppImage bundles. bison, ninja and meson build
+          # libxkbcommon and the bundled gpu-screen-recorder.
+          sudo apt-get install -y --no-install-recommends zsync patchelf bison ninja-build pkg-config libx11-dev libxcomposite-dev libxrandr-dev libxfixes-dev libxdamage-dev libpulse-dev libdbus-1-dev libavcodec-dev libavformat-dev libavutil-dev libswresample-dev libavfilter-dev libva-dev libdrm-dev libwayland-dev libpipewire-0.3-dev libcap-dev libglvnd-dev libvulkan-dev
           pipx install 'meson>=1.4'
           # nfpm builds the .deb, .rpm and Arch packages (pinned build).
           curl -fsSL -o "$RUNNER_TEMP/nfpm.tar.gz" \

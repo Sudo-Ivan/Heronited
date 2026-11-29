@@ -12,6 +12,9 @@
 # The AppImage carries update information, so AppImageUpdate-based tools
 # (Gear Lever, AppImageLauncher) update it from the .zsync of the latest
 # release, downloading only the changed blocks.
+# gpu-screen-recorder is built from a pinned commit into usr/bin. Its
+# libraries live in usr/lib/gsr and are found by RUNPATH, not by
+# LD_LIBRARY_PATH, so they do not leak into games.
 #   usage: scripts/appimage.sh
 #   needs: patchelf, readelf, the BUNDLED_LIBS installed (the release
 #          builds on the oldest supported Ubuntu: their versions run on every
@@ -63,6 +66,7 @@ patchelf --set-rpath '$ORIGIN/../lib' "$APPDIR/usr/bin/heronite-rs"
 # Fails when the app starts linking a library that is neither bundled nor on
 # every system, which would make the AppImage quit at start on some of them.
 for elf in "$APPDIR/usr/bin/heronite-rs" "$APPDIR"/usr/lib/*; do
+  [[ -f $elf ]] || continue
   for lib in $(readelf -d "$elf" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'); do
     [[ -f $APPDIR/usr/lib/$lib || $SYSTEM_LIBS == *" $lib "* ]] || {
       echo "appimage.sh: ${elf#"$APPDIR"/} links $lib: add it to BUNDLED_LIBS" >&2
@@ -75,6 +79,36 @@ install -Dm644 packaging/linux/$ID.desktop "$APPDIR/usr/share/applications/$ID.d
 # AppStream data for AppImageHub, which only looks for the *.appdata.xml name.
 install -Dm644 packaging/linux/$ID.metainfo.xml "$APPDIR/usr/share/metainfo/$ID.appdata.xml"
 install -Dm644 packaging/linux/$ID.png "$APPDIR/usr/share/icons/hicolor/256x256/apps/$ID.png"
+# gpu-screen-recorder, verified by the pinned commit in scripts/gsr.sh.
+GSR_PREFIX=$WORK/gsr-prefix
+scripts/gsr.sh "$GSR_PREFIX"
+mkdir -p "$APPDIR/usr/lib/gsr"
+GSR_BINS=()
+for bin in gpu-screen-recorder gsr-kms-server gsr-cli; do
+  [[ -x $GSR_PREFIX/bin/$bin ]] || continue
+  install -Dm755 "$GSR_PREFIX/bin/$bin" "$APPDIR/usr/bin/$bin"
+  patchelf --set-rpath '$ORIGIN/../lib/gsr' "$APPDIR/usr/bin/$bin"
+  GSR_BINS+=("$APPDIR/usr/bin/$bin")
+done
+[[ -x $APPDIR/usr/bin/gpu-screen-recorder ]] || { echo "appimage.sh: gpu-screen-recorder was not built" >&2; exit 1; }
+# Libraries that stay on the system. libstdc++ is on the AppImage excludelist.
+GSR_SYSTEM="$SYSTEM_LIBS libstdc++.so.6 "
+queue=("${GSR_BINS[@]}")
+i=0
+while [[ $i -lt ${#queue[@]} ]]; do
+  elf=${queue[$i]}
+  i=$((i + 1))
+  while read -r lib; do
+    [[ $GSR_SYSTEM == *" $lib "* ]] && continue
+    [[ -f $APPDIR/usr/lib/gsr/$lib ]] && continue
+    path=$(ldd "$elf" | awk -v lib="$lib" '$1 == lib { print $3; exit }')
+    [[ -f $path ]] || { echo "appimage.sh: $lib needed by ${elf#"$APPDIR"/} was not found" >&2; exit 1; }
+    install -m644 "$path" "$APPDIR/usr/lib/gsr/$lib"
+    patchelf --set-rpath '$ORIGIN' "$APPDIR/usr/lib/gsr/$lib"
+    queue+=("$APPDIR/usr/lib/gsr/$lib")
+  done < <(readelf -d "$elf" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
+done
+
 install -Dm644 LICENSE "$APPDIR/usr/share/doc/heronite/LICENSE"
 install -Dm644 THIRD-PARTY-NOTICES.md "$APPDIR/usr/share/doc/heronite/THIRD-PARTY-NOTICES.md"
 cp -r licenses "$APPDIR/usr/share/doc/heronite/licenses"

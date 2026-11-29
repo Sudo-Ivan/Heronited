@@ -1,0 +1,18 @@
+--- a/include/cuda.h
++++ b/include/cuda.h
+@@ -22,6 +22,15 @@ typedef CUdevice_v1 CUdevice;
+ typedef struct CUctx_st *CUcontext;
+ typedef struct CUstream_st *CUstream;
+ typedef struct CUarray_st *CUarray;
++/* Newer ffmpeg uses this type. The real cuda.h is not included. */
++typedef struct CUDA_ARRAY3D_DESCRIPTOR_st {
++    size_t Width;
++    size_t Height;
++    size_t Depth;
++    int Format;
++    unsigned int NumChannels;
++    unsigned int Flags;
++} CUDA_ARRAY3D_DESCRIPTOR;
+ 
+ #define CUDA_SUCCESS 0
+ 
