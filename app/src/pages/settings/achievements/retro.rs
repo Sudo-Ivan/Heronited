@@ -481,7 +481,7 @@ fn advanced_part(d: &SettingsPage, cx: &mut Context<SettingsPage>) -> Div {
             d.achievements.retro.advanced = !d.achievements.retro.advanced;
             cx.notify();
         }));
-    div().flex().flex_col().child(toggle).when(open, |c| c.child(api_key_row(&d.achievements.retro.api_key).pt(px(0.))))
+    div().flex().flex_col().child(toggle).when(open, |c| c.child(api_key_row(&d.achievements.retro.api_key)))
 }
 
 /// The search jumped to `label`: open what hides it.

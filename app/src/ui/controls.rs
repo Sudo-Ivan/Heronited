@@ -164,14 +164,14 @@ fn row_with(label: SharedString, description: Option<&str>, after_label: Option<
 }
 
 /// The styled container of a [`card`] without rows (fill, border, radius 16,
-/// padding 4px 16px) for custom content.
+/// padding 8px 16px) for custom content.
 pub fn card_box() -> Div {
     div()
         .flex()
         .flex_col()
         .w_full()
         .px(px(16.))
-        .py(px(4.))
+        .py(px(8.))
         .rounded(px(theme::R_CARD))
         .bg(theme::card_fill())
         .border_1()
@@ -202,7 +202,7 @@ pub fn with_sub_rows(parent: AnyElement, rows: Vec<AnyElement>) -> AnyElement {
 
 /// The indented group of [`with_sub_rows`], for a parent laid out by hand.
 pub fn sub_rows(rows: Vec<AnyElement>) -> Div {
-    let mut group = div().flex().flex_col().ml(px(4.)).mb(px(10.)).pl(px(16.)).border_l_2().border_color(theme::ink_a(0.1));
+    let mut group = div().flex().flex_col().mt(px(4.)).ml(px(4.)).mb(px(10.)).pl(px(16.)).border_l_2().border_color(theme::ink_a(0.1));
     for (i, r) in rows.into_iter().enumerate() {
         if i > 0 {
             group = group.child(div().h(px(1.)).w_full().bg(theme::row_separator()));

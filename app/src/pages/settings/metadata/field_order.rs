@@ -59,7 +59,7 @@ pub(super) fn block(d: &SettingsPage, cx: &mut Context<SettingsPage>) -> Div {
     if !open {
         return col;
     }
-    let mut card = card_box().py(px(6.));
+    let mut card = card_box();
     for (i, line) in d.metadata.fields.iter().enumerate() {
         if i > 0 {
             card = card.child(div().h(px(1.)).w_full().bg(theme::row_separator()));
