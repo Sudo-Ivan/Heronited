@@ -20,6 +20,8 @@ use heronite_i18n::tr;
 use serde_json::{json, Value};
 
 use crate::cmd::Cancel;
+use crate::ops::DownloadSettings;
+use crate::throttle::Throttle;
 use crate::progress::Progress;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -145,7 +147,8 @@ pub fn ensure_installer(
     }
     fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
     log::info!("Getting the {} installer", provider.label());
-    download_to(provider.installer_url(), &dest, cancel, on_progress)?;
+    let dl = DownloadSettings::load(data_paths);
+    download_to(provider.installer_url(), &dest, cancel, dl.max_bytes_per_sec, on_progress)?;
     Ok(dest)
 }
 
@@ -153,7 +156,13 @@ const REPORT_EVERY: Duration = Duration::from_millis(500);
 
 /// Downloads `url` into `dest` (through `<dest>.part`, renamed when complete);
 /// `on_progress` gets the progress about twice a second.
-pub fn download_to(url: &str, dest: &Path, cancel: &Cancel, on_progress: &mut dyn FnMut(Progress)) -> Result<()> {
+pub fn download_to(
+    url: &str,
+    dest: &Path,
+    cancel: &Cancel,
+    max_bytes_per_sec: u64,
+    on_progress: &mut dyn FnMut(Progress),
+) -> Result<()> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(15)))
         .max_redirects(8)
@@ -164,6 +173,7 @@ pub fn download_to(url: &str, dest: &Path, cancel: &Cancel, on_progress: &mut dy
     let total = resp.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
     let mut body = resp.body_mut().with_config().limit(u64::MAX).reader();
     let part = PathBuf::from(format!("{}.part", dest.display()));
+    let mut throttle = Throttle::new(max_bytes_per_sec);
     let result = (|| -> Result<()> {
         let mut file = fs::File::create(&part).with_context(|| format!("creating {}", part.display()))?;
         let mut buf = vec![0u8; 256 * 1024];
@@ -177,6 +187,7 @@ pub fn download_to(url: &str, dest: &Path, cancel: &Cancel, on_progress: &mut dy
                 break;
             }
             file.write_all(&buf[..n])?;
+            throttle.wait_for(n as u64);
             got += n as u64;
             if last_report.elapsed() >= REPORT_EVERY {
                 last_report = Instant::now();
@@ -288,7 +299,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("UbisoftConnectInstaller.exe");
         let mut seen = Vec::new();
-        download_to(&serve(1_000_000), &dest, &Cancel::new(), &mut |p| seen.push(p)).unwrap();
+        download_to(&serve(1_000_000), &dest, &Cancel::new(), 0, &mut |p| seen.push(p)).unwrap();
         assert_eq!(fs::metadata(&dest).unwrap().len(), 1_000_000);
         assert_eq!(seen.last().unwrap().percent, 100.);
         assert!(!dir.path().join("UbisoftConnectInstaller.exe.part").exists());
@@ -300,7 +311,7 @@ mod tests {
         let dest = dir.path().join("EAappInstaller.exe");
         let cancel = Cancel::new();
         cancel.request();
-        let err = download_to(&serve(10_000), &dest, &cancel, &mut |_| {}).unwrap_err();
+        let err = download_to(&serve(10_000), &dest, &cancel, 0, &mut |_| {}).unwrap_err();
         assert!(format!("{err:#}").contains("cancelled"));
         assert!(!dest.exists());
         assert!(!dir.path().join("EAappInstaller.exe.part").exists());

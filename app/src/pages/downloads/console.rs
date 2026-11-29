@@ -138,6 +138,7 @@ impl DownloadsPage {
 
     pub(super) fn render_console(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         self.covers.drop_evicted(window);
+        let dl = crate::services::downloads::speed::load(&self.ctx.data_paths);
         let scale = window.scale_factor();
         let s = kit::scale();
         let svc = self.svc.read(cx);
@@ -184,7 +185,7 @@ impl DownloadsPage {
                         .child(div().text_size(u(15.)).text_color(theme::text_muted()).child(meta_line(cur)))
                         .child(progress_bar(percent, f32::from(u(10.)), if running { theme::success() } else { theme::accent() }))
                         .child(div().text_size(u(15.)).text_color(theme::text_muted()).child(match &progress {
-                            Some(p) => progress_text(p),
+                            Some(p) => progress_text(p, dl.speed_unit),
                             None if running => tr!("Starting\u{2026}").to_string(),
                             None => tr!("Resume (A on \u{201c}Resume\u{201d}) to continue").to_string(),
                         })),

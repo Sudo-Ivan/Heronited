@@ -34,6 +34,7 @@ pub mod library;
 pub mod manager;
 pub mod moves;
 pub mod ops;
+pub mod throttle;
 pub mod playtime;
 pub mod progress;
 pub mod queue;

@@ -46,6 +46,7 @@ struct QueueView {
     cur: DmElement,
     state: DmState,
     offline: bool,
+    speed_unit: heronite_epic::throttle::SpeedUnit,
     percent: Option<f64>,
     speed: Option<f64>,
     /// Seconds left of the running element.
@@ -68,6 +69,7 @@ impl CollectionView {
             let last = snap.finished.iter().max_by_key(|e| e.end_time).filter(|e| e.end_time > seen).cloned()?;
             return self.downloads_notice(last, cx);
         };
+        let dl = heronite_epic::ops::DownloadSettings::load(&self.data_paths);
         let progress = s.progress_of(&cur.params.app_name).cloned();
         let offline = s.paused_offline();
         let state = snap.state;
@@ -82,6 +84,7 @@ impl CollectionView {
             cur,
             state,
             offline,
+            speed_unit: dl.speed_unit,
             cover,
             next,
             more: waiting.len().saturating_sub(POPOVER_NEXT),
@@ -95,7 +98,7 @@ impl CollectionView {
         };
         let detail = match (q.state, q.offline) {
             (DmState::Running, _) => match (q.percent, q.speed) {
-                (Some(p), Some(v)) => format!("{} \u{b7} {}", fmt_percent(p), speed_text(v)),
+                (Some(p), Some(v)) => format!("{} \u{b7} {}", fmt_percent(p), speed_text(v, dl.speed_unit)),
                 _ => tr!("Starting...").to_string(),
             },
             (DmState::Paused, true) => tr!("Waiting for the connection").to_string(),
@@ -206,8 +209,8 @@ fn clip_title(title: &str) -> String {
     format!("{}\u{2026}", cut.trim_end())
 }
 
-fn speed_text(mib_s: f64) -> String {
-    tr!("{speed} MiB/s", speed = heronite_i18n::decimal(mib_s, 1))
+fn speed_text(mib_s: f64, unit: heronite_epic::throttle::SpeedUnit) -> String {
+    crate::services::downloads::speed::format_mib_speed(mib_s, unit)
 }
 
 fn small_cover(src: Option<ImageSource>, w: f32, h: f32) -> Div {
@@ -232,7 +235,7 @@ fn queue_popover(q: QueueView, cx: &mut Context<CollectionView>) -> AnyElement {
         (DmState::Idle, _) => (tr!("Waiting"), theme::accent()),
     };
     let mut facts: Vec<String> = q.percent.map(fmt_percent).into_iter().collect();
-    facts.extend(q.speed.map(speed_text));
+    facts.extend(q.speed.map(|v| speed_text(v, q.speed_unit)));
     facts.extend(q.eta.filter(|_| running).map(|secs| tr!("{time} left", time = duration_text(secs))));
     let toggle = icon_action("hdr-dl-toggle", if running { Icon::Pause } else { Icon::PlayArrow }, true)
         .tooltip(crate::ui::tooltip(if running { tr!("Pause") } else { tr!("Resume") }))

@@ -4,7 +4,7 @@
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use heronite_platform::{supported, Feature};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use std::sync::OnceLock;
 
@@ -73,6 +73,14 @@ impl SettingsPanel {
             self.max_workers_field(cx),
             vec![help(tr!("More workers download faster but use more CPU, memory and disk. \"Max\" uses every core."))],
         );
+        fields = fields
+            .child(self.speed_unit_field(cx))
+            .child(self.max_cap_field(cx))
+            .child(
+                div().text_size(px(12.5)).text_color(theme::text_dim()).child(tr!(
+                    "The cap limits downloads Heronited fetches itself. Epic, GOG and Amazon Games still follow the worker count only."
+                )),
+            );
         // The tool of each store this system has.
         if supported(Feature::EpicStore) {
             fields = fields.field_help(
@@ -387,6 +395,58 @@ impl SettingsPanel {
             cx,
             move |this, i, _, cx| this.set(screens::KEY_OPEN_ON_SCREEN, Value::String(menu.key(i)), cx),
         )))
+    }
+
+    fn speed_unit_field(&self, cx: &mut Context<Self>) -> Div {
+        let raw = self.text("speedUnit");
+        let current = if raw.eq_ignore_ascii_case("bits") {
+            heronite_epic::throttle::SpeedUnit::Bits
+        } else {
+            heronite_epic::throttle::SpeedUnit::Bytes
+        };
+        let shown = if current == heronite_epic::throttle::SpeedUnit::Bits {
+            tr!("Mbit/s").to_string()
+        } else {
+            tr!("MiB/s").to_string()
+        };
+        let pick_items: Vec<(SharedString, bool)> = [
+            (tr!("MiB/s").into(), current == heronite_epic::throttle::SpeedUnit::Bytes),
+            (tr!("Mbit/s").into(), current == heronite_epic::throttle::SpeedUnit::Bits),
+        ]
+        .into();
+        div().child(self.select_row("speed-unit", Some(tr!("Speed display")), shown, pick_items, false, cx, |this, i, _, cx| {
+            let unit = if i == 0 {
+                heronite_epic::throttle::SpeedUnit::Bytes
+            } else {
+                heronite_epic::throttle::SpeedUnit::Bits
+            };
+            this.set("speedUnit", json!(unit.as_config()), cx);
+        }))
+    }
+
+    fn max_cap_field(&self, cx: &mut Context<Self>) -> Div {
+        let bytes = self.number("maxBytesPerSec").unwrap_or(0).max(0) as u64;
+        let unit = if self.text("speedUnit").eq_ignore_ascii_case("bits") {
+            heronite_epic::throttle::SpeedUnit::Bits
+        } else {
+            heronite_epic::throttle::SpeedUnit::Bytes
+        };
+        let current_mib = crate::services::downloads::speed::cap_stored_mib(bytes);
+        let items: Vec<(SharedString, bool)> = crate::services::downloads::speed::CAP_PRESETS_MIB
+            .iter()
+            .map(|&mib| {
+                (
+                    crate::services::downloads::speed::cap_option_label(mib, unit).into(),
+                    mib == current_mib,
+                )
+            })
+            .collect();
+        let shown = crate::services::downloads::speed::cap_option_label(current_mib, unit);
+        div().child(self.select_row("max-cap", Some(tr!("Bandwidth cap")), shown, items, false, cx, |this, i, _, cx| {
+            let mib = crate::services::downloads::speed::CAP_PRESETS_MIB[i];
+            let stored = crate::services::downloads::speed::cap_stored_bytes(mib);
+            this.set("maxBytesPerSec", json!(stored), cx);
+        }))
     }
 
     fn max_workers_field(&self, cx: &mut Context<Self>) -> Div {

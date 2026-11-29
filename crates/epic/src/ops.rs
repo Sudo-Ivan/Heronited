@@ -12,6 +12,7 @@ use heronite_i18n::tr;
 use serde_json::{json, Value};
 
 use crate::cmd::{Cancel, Legendary, Output};
+use crate::throttle::SpeedUnit;
 use crate::info::install_info;
 use crate::library;
 use crate::manager::{Job, JobResult};
@@ -24,6 +25,9 @@ use crate::third_party::{self, Provider};
 pub struct DownloadSettings {
     pub max_workers: u32,
     pub no_https: bool,
+    /// `0` means no cap.
+    pub max_bytes_per_sec: u64,
+    pub speed_unit: SpeedUnit,
 }
 
 impl DownloadSettings {
@@ -32,6 +36,8 @@ impl DownloadSettings {
         Self {
             max_workers: g.get("maxWorkers").and_then(Value::as_u64).unwrap_or(0) as u32,
             no_https: g.get("downloadNoHttps").and_then(Value::as_bool).unwrap_or(false),
+            max_bytes_per_sec: g.get("maxBytesPerSec").and_then(Value::as_u64).unwrap_or(0),
+            speed_unit: g.get("speedUnit").and_then(Value::as_str).map(SpeedUnit::from_config).unwrap_or_default(),
         }
     }
 
@@ -453,6 +459,7 @@ pub fn ensure_logged_in(data_paths: &DataPaths) -> Result<()> {
 mod tests {
     use super::*;
     use crate::cmd::testing::{fake_tool, FakeTool, Reply};
+    use crate::throttle::SpeedUnit;
     use crate::queue::InstallParams;
 
     fn dl() -> DownloadSettings {
@@ -473,13 +480,29 @@ mod tests {
     }
 
     #[test]
+    fn download_settings_read_workers_cap_and_unit() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = DataPaths::at(dir.path());
+        std::fs::create_dir_all(paths.global_config().parent().unwrap()).unwrap();
+        std::fs::write(
+            paths.global_config(),
+            r#"{"defaultSettings":{"maxWorkers":3,"maxBytesPerSec":5242880,"speedUnit":"bits"},"version":"v0"}"#,
+        )
+        .unwrap();
+        let dl = DownloadSettings::load(&paths);
+        assert_eq!(dl.max_workers, 3);
+        assert_eq!(dl.max_bytes_per_sec, 5_242_880);
+        assert_eq!(dl.speed_unit, SpeedUnit::Bits);
+    }
+
+    #[test]
     fn install_arguments_follow_heroics_order() {
         assert_eq!(
             install_args("Calluna", "Windows", "/g/Control", &[], &dl()),
             ["install", "Calluna", "--platform", "Windows", "--base-path", "/g/Control", "--skip-dlcs", "-y", "--skip-sdl"]
         );
         let tags = vec!["".to_string(), "voices".to_string()];
-        let dls = DownloadSettings { max_workers: 4, no_https: true };
+        let dls = DownloadSettings { max_workers: 4, no_https: true, max_bytes_per_sec: 0, speed_unit: SpeedUnit::Bytes };
         assert_eq!(
             install_args("A", "Windows", "/g", &tags, &dls),
             [

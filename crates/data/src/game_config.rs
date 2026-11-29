@@ -114,6 +114,8 @@ const FACTORY_JSON: &str = r#"{
   "hideChangelogsOnStartup": false,
   "language": "en",
   "maxWorkers": 0,
+  "speedUnit": "bytes",
+  "maxBytesPerSec": 0,
   "minimizeOnLaunch": false,
   "nvidiaPrime": false,
   "enviromentOptions": [],

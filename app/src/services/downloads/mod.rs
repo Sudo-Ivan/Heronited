@@ -20,6 +20,7 @@ mod gog_saves;
 mod launch_setup;
 mod library_file;
 mod ops;
+pub mod speed;
 mod queue;
 mod relocate;
 mod stores;

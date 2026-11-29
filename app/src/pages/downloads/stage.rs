@@ -23,9 +23,15 @@ const ART_H: f32 = 230.;
 const READY_FOR_MS: u64 = 30 * 60 * 1000;
 
 impl DownloadsPage {
-    pub(super) fn render_stage(&mut self, o: &Overview, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_stage(
+        &mut self,
+        o: &Overview,
+        dl: &heronite_epic::ops::DownloadSettings,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         if let Some(cur) = o.snap.queue.first() {
-            return self.render_running(cur, o, window, cx);
+            return self.render_running(cur, o, dl, window, cx);
         }
         let ready = o.snap.finished.iter().max_by_key(|e| e.end_time).filter(|e| {
             e.status == Some(DmStatus::Done)
@@ -61,7 +67,14 @@ impl DownloadsPage {
             )))
     }
 
-    fn render_running(&mut self, cur: &DmElement, o: &Overview, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    fn render_running(
+        &mut self,
+        cur: &DmElement,
+        o: &Overview,
+        dl: &heronite_epic::ops::DownloadSettings,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let scale = window.scale_factor();
         let running = o.snap.state == DmState::Running;
         let (status, color) = match o.snap.state {
@@ -85,7 +98,10 @@ impl DownloadsPage {
                     .items_center()
                     .gap(px(10.))
                     .child(status_pill(status, color))
-                    .child(div().min_w_0().truncate().text_size(px(12.5)).text_color(theme::text_dim()).child(meta_line(cur))),
+                    .child(div().min_w_0().truncate().text_size(px(12.5)).text_color(theme::text_dim()).child(meta_line(cur)))
+                    .children(crate::services::downloads::speed::cap_label(dl.max_bytes_per_sec, dl.speed_unit).map(|cap| {
+                        div().text_size(px(12.)).text_color(theme::text_dim()).child(cap)
+                    })),
             )
             .child(
                 div()
@@ -130,8 +146,8 @@ impl DownloadsPage {
                     .gap_x(px(24.))
                     .gap_y(px(8.))
                     .mt(px(14.))
-                    .child(stat(trc!("speed", "Download"), speed_text(p.down_speed)))
-                    .child(stat(tr!("Disk"), speed_text(p.disk_speed)))
+                    .child(stat(trc!("speed", "Download"), speed_text(p.down_speed, dl.speed_unit)))
+                    .child(stat(tr!("Disk"), speed_text(p.disk_speed, dl.speed_unit)))
                     .children(o.current_eta.map(|s| stat(trc!("time", "Left"), duration_text(s))))
                     .children(o.current_eta.map(|s| stat(tr!("Ends at"), clock_in(s)))),
             ),
@@ -175,7 +191,7 @@ impl DownloadsPage {
                     .text_size(px(11.5))
                     .text_color(theme::text_dim())
                     .child(tr!("Download speed"))
-                    .when(peak > 0., |d| d.child(tr!("peak {speed}", speed = speed_text(peak as f64)))),
+                    .when(peak > 0., |d| d.child(tr!("peak {speed}", speed = speed_text(peak as f64, dl.speed_unit)))),
             )
             .child(
                 div()
@@ -492,6 +508,6 @@ fn message(ic: Icon, color: Rgba, text: impl Into<SharedString>) -> Div {
 }
 
 /// `42.3 MiB/s`.
-pub(super) fn speed_text(mib_s: f64) -> String {
-    tr!("{speed} MiB/s", speed = heronite_i18n::decimal(mib_s, 1))
+pub(super) fn speed_text(mib_s: f64, unit: heronite_epic::throttle::SpeedUnit) -> String {
+    crate::services::downloads::speed::format_mib_speed(mib_s, unit)
 }

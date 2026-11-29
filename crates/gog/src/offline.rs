@@ -18,7 +18,9 @@ use anyhow::{anyhow, bail, Context, Result};
 use serde_json::{json, Value};
 
 use heronite_data::{game_config, json_store, DataPaths};
+use heronite_epic::ops::DownloadSettings;
 use heronite_epic::progress::Progress;
+use heronite_epic::third_party;
 use heronite_epic::session::SessionExpired;
 use heronite_epic::util::file_size;
 use heronite_i18n::tr;
@@ -379,6 +381,7 @@ pub fn download(
     // `already downloaded` check trusts only a file that still matches.
     let prior: std::collections::BTreeMap<String, String> =
         Bundle::load(&dir).map(|b| b.products.into_iter().flat_map(|p| p.parts).map(|f| (f.name, f.sha256)).collect()).unwrap_or_default();
+    let cap = DownloadSettings::load(paths).max_bytes_per_sec;
     let mut fetched = 0;
     let mut done: u64 =
         products.iter().flat_map(|p| p.parts.iter()).filter(|f| present(&dir, f)).map(|f| f.size).fold(0u64, u64::saturating_add);
@@ -417,9 +420,18 @@ pub fn download(
             let url = resolve(net, &token, &part.downlink)?;
             let tmp = PathBuf::from(format!("{}.part", dest.display()));
             let base = done;
-            let result = net.download_progress(&url, &tmp, &|| cancel.is_requested(), &mut |got| {
-                report(base.saturating_add(got), total, started, on_progress);
-            });
+            let result = if cap == 0 {
+                net.download_progress(&url, &tmp, &|| cancel.is_requested(), &mut |got| {
+                    report(base.saturating_add(got), total, started, on_progress);
+                })
+            } else {
+                let cancel = &cancel;
+                third_party::download_to(&url, &tmp, cancel, cap, &mut |p| {
+                    let got = (p.downloaded_mib * 1024. * 1024.) as u64;
+                    report(base.saturating_add(got), total, started, on_progress);
+                })
+                .map_err(|e| e.to_string())
+            };
             match result {
                 Ok(()) => {
                     // A wrong size means a truncated download: it stays a

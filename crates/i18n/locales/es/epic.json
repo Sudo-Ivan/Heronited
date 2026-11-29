@@ -301,7 +301,6 @@
   "{n} updates": "{n} actualizaciones",
   "{n} updates available": "{n} actualizaciones disponibles",
   "{path} already exists and is not empty": "{path} ya existe y no está vacío",
-  "{percent} - {downloaded} downloaded - {down} MiB/s download - {disk} MiB/s disk - ETA {eta}": "{percent} - {downloaded} descargados - {down} MiB/s de descarga - {disk} MiB/s de disco - ETA {eta}",
   "{percent}%  ·  {speed}/s": "{percent}%  ·  {speed}/s",
   "{percent}%  ·  {speed}/s  ·  ETA {eta}": "{percent}%  ·  {speed}/s  ·  ETA {eta}",
   "{size} · A installs": "{size} · A instala",

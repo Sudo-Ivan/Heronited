@@ -4,6 +4,7 @@
 //! manager shared by Epic, GOG and Amazon Games.
 
 mod console;
+mod controls;
 mod lists;
 mod palette;
 mod stage;
@@ -44,6 +45,8 @@ pub struct DownloadsPage {
     ctx: PageCtx,
     svc: Entity<Downloads>,
     covers: Covers,
+    /// Bandwidth cap preset menu open.
+    cap_menu_open: bool,
     /// "Stop installation" question open for this app name (shown while
     /// it is the running element).
     confirm_stop: Option<String>,
@@ -72,6 +75,7 @@ impl DownloadsPage {
             confirm_stop: crate::env::value("HERONITE_DEBUG_DOWNLOADS_STOP"),
             history: History::All,
             disk: None,
+            cap_menu_open: false,
             console_list: Default::default(),
             layer: Default::default(),
         }
@@ -122,13 +126,15 @@ fn date_text(ms: u64) -> String {
     Local.timestamp_millis_opt(ms as i64).single().map(|d| d.format(format).to_string()).unwrap_or_default()
 }
 
-fn progress_text(p: &Progress) -> String {
+fn progress_text(p: &Progress, unit: heronite_epic::throttle::SpeedUnit) -> String {
+    let down = crate::services::downloads::speed::format_mib_speed(p.down_speed, unit);
+    let disk = crate::services::downloads::speed::format_mib_speed(p.disk_speed, unit);
     tr!(
-        "{percent} - {downloaded} downloaded - {down} MiB/s download - {disk} MiB/s disk - ETA {eta}",
+        "{percent} - {downloaded} downloaded - {down} download - {disk} disk - ETA {eta}",
         percent = fmt_percent(p.percent),
         downloaded = fmt_mib(p.downloaded_mib),
-        down = heronite_i18n::decimal(p.down_speed, 2),
-        disk = heronite_i18n::decimal(p.disk_speed, 2),
+        down,
+        disk,
         eta = if p.eta.is_empty() { "--:--:--" } else { p.eta.as_str() }
     )
 }
@@ -372,6 +378,7 @@ impl Render for DownloadsPage {
             return self.render_console(window, cx);
         }
         self.covers.drop_evicted(window);
+        let dl = crate::services::downloads::speed::load(&self.ctx.data_paths);
         let o = Overview::read(self.svc.read(cx));
         self.watch_disk(&o, cx);
         let lead = o.summary();
@@ -380,7 +387,7 @@ impl Render for DownloadsPage {
         } else {
             // Wide: the queue and the history side by side under the stage.
             let wide = content_width(window) >= 1080.;
-            let stage = self.render_stage(&o, window, cx);
+            let stage = self.render_stage(&o, &dl, window, cx);
             let banner = (o.updates > 0).then(|| self.updates_banner(o.updates));
             let queue = self.render_queue(&o, window, cx);
             let history = self.render_history(&o, window, cx);
@@ -392,6 +399,7 @@ impl Render for DownloadsPage {
                 .children(banner)
                 .child(div().mt(px(8.)).child(columns(wide, [queue, history])))
                 .children(self.disk_note())
+                .child(self.render_speed_controls(&dl, cx))
         };
         let _ = &self.ctx;
         // No title: the slim header above names the page already.

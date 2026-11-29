@@ -59,6 +59,16 @@
   "{path}: {free} free": "{path}: {free} frei",
   "{size} left": "noch {size}",
   "{speed} MiB/s": "{speed} MiB/s",
+  "{speed} Mbit/s": "{speed} Mbit/s",
+  "MiB/s": "MiB/s",
+  "Mbit/s": "Mbit/s",
+  "Speed display": "Geschwindigkeitsanzeige",
+  "Bandwidth cap": "Bandbreitenlimit",
+  "Off": "Aus",
+  "capped at {speed} MiB/s": "begrenzt auf {speed} MiB/s",
+  "capped at {speed} Mbit/s": "begrenzt auf {speed} Mbit/s",
+  "The cap limits downloads Heronited fetches itself. Epic, GOG and Amazon Games still follow the worker count only.": "Das Limit gilt für Downloads, die Heronited selbst lädt. Epic, GOG und Amazon Games folgen weiterhin nur der Worker-Anzahl.",
+  "{percent} - {downloaded} downloaded - {down} download - {disk} disk - ETA {eta}": "{percent} - {downloaded} heruntergeladen - {down} Download - {disk} Festplatte - ETA {eta}",
   "{s} s": "{s} s",
   "{time} left": "noch {time}"
 }

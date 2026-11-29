@@ -224,7 +224,7 @@ pub(crate) fn get_installer(paths: &DataPaths, client: Client, cancel: &Cancel, 
     }
     std::fs::create_dir_all(&dir).with_context(|| dir.display().to_string())?;
     progress(0.0);
-    third_party::download_to(url, &dest, cancel, &mut |p| progress(p.percent)).map_err(failed)?;
+    third_party::download_to(url, &dest, cancel, 0, &mut |p| progress(p.percent)).map_err(failed)?;
     Ok(dest)
 }
 
