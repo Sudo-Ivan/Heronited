@@ -25,6 +25,7 @@ pub struct Pages {
     epic: Option<AnyView>,
     gog: Option<AnyView>,
     amazon: Option<AnyView>,
+    abandonware: Option<AnyView>,
     steam: Option<AnyView>,
     xbox: Option<AnyView>,
     battlenet: Option<AnyView>,
@@ -344,6 +345,7 @@ impl CollectionView {
                     Page::Epic
                     | Page::Gog
                     | Page::Amazon
+                    | Page::Abandonware
                     | Page::Steam
                     | Page::Xbox
                     | Page::BattleNet
@@ -542,7 +544,7 @@ impl CollectionView {
             Page::Ea => set_client_shown::<pages::clients::EaKind>(&p.ea, false, cx),
             Page::Ubisoft => set_client_shown::<pages::clients::UbisoftKind>(&p.ubisoft, false, cx),
             Page::Rockstar => set_client_shown::<pages::clients::RockstarKind>(&p.rockstar, false, cx),
-            Page::Collection | Page::Epic | Page::Gog | Page::Amazon | Page::Steam | Page::Xbox => {}
+            Page::Collection | Page::Epic | Page::Gog | Page::Amazon | Page::Abandonware | Page::Steam | Page::Xbox => {}
         }
     }
 
@@ -576,6 +578,11 @@ impl CollectionView {
             }
             Page::Amazon => {
                 if let Some(v) = p.amazon.clone().and_then(|v| v.downcast::<pages::store::AmazonPage>().ok()) {
+                    v.update(cx, |p, cx| p.shown(cx));
+                }
+            }
+            Page::Abandonware => {
+                if let Some(v) = p.abandonware.clone().and_then(|v| v.downcast::<pages::abandonware::AbandonwarePage>().ok()) {
                     v.update(cx, |p, cx| p.shown(cx));
                 }
             }
@@ -617,6 +624,7 @@ impl CollectionView {
             Page::Epic => self.pages.epic.is_none(),
             Page::Gog => self.pages.gog.is_none(),
             Page::Amazon => self.pages.amazon.is_none(),
+            Page::Abandonware => self.pages.abandonware.is_none(),
             Page::Steam => self.pages.steam.is_none(),
             Page::Xbox => self.pages.xbox.is_none(),
             Page::BattleNet => self.pages.battlenet.is_none(),
@@ -661,6 +669,12 @@ impl CollectionView {
                 self.pages.subs.push(cx.subscribe_in(&v, window, Self::on_page_event));
                 self.pages.hooks.insert(Page::Amazon, crate::console::PadHook::new(&v));
                 self.pages.amazon = Some(v.into());
+            }
+            Page::Abandonware => {
+                let v = cx.new(|cx| pages::abandonware::AbandonwarePage::new(ctx, window, cx));
+                self.pages.subs.push(cx.subscribe_in(&v, window, Self::on_page_event));
+                self.pages.hooks.insert(Page::Abandonware, crate::console::PadHook::new(&v));
+                self.pages.abandonware = Some(v.into());
             }
             Page::Steam => {
                 let v = cx.new(|cx| pages::steam::SteamPage::new(ctx, window, cx));
@@ -734,6 +748,7 @@ impl CollectionView {
         list::<pages::epic::EpicPage>(Page::Epic, &p.epic, &ctx, cx, &mut out);
         list::<pages::store::GogPage>(Page::Gog, &p.gog, &ctx, cx, &mut out);
         list::<pages::store::AmazonPage>(Page::Amazon, &p.amazon, &ctx, cx, &mut out);
+        list::<pages::abandonware::AbandonwarePage>(Page::Abandonware, &p.abandonware, &ctx, cx, &mut out);
         list::<pages::steam::SteamPage>(Page::Steam, &p.steam, &ctx, cx, &mut out);
         if Page::Xbox.available() {
             list::<pages::xbox::XboxPage>(Page::Xbox, &p.xbox, &ctx, cx, &mut out);
@@ -769,6 +784,7 @@ impl CollectionView {
             Page::Epic => run::<pages::epic::EpicPage>(&p.epic, id, window, cx),
             Page::Gog => run::<pages::store::GogPage>(&p.gog, id, window, cx),
             Page::Amazon => run::<pages::store::AmazonPage>(&p.amazon, id, window, cx),
+            Page::Abandonware => run::<pages::abandonware::AbandonwarePage>(&p.abandonware, id, window, cx),
             Page::Steam => run::<pages::steam::SteamPage>(&p.steam, id, window, cx),
             Page::Xbox => run::<pages::xbox::XboxPage>(&p.xbox, id, window, cx),
             Page::BattleNet => run::<pages::clients::BattleNetPage>(&p.battlenet, id, window, cx),
@@ -796,6 +812,7 @@ impl CollectionView {
             Page::Epic => modal::<pages::epic::EpicPage>(&p.epic, cx),
             Page::Gog => modal::<pages::store::GogPage>(&p.gog, cx),
             Page::Amazon => modal::<pages::store::AmazonPage>(&p.amazon, cx),
+            Page::Abandonware => modal::<pages::abandonware::AbandonwarePage>(&p.abandonware, cx),
             Page::Steam => modal::<pages::steam::SteamPage>(&p.steam, cx),
             Page::Xbox => modal::<pages::xbox::XboxPage>(&p.xbox, cx),
             Page::BattleNet => modal::<pages::clients::BattleNetPage>(&p.battlenet, cx),
@@ -853,6 +870,7 @@ impl CollectionView {
             Page::Epic => close::<pages::epic::EpicPage>(&p.epic, window, cx),
             Page::Gog => close::<pages::store::GogPage>(&p.gog, window, cx),
             Page::Amazon => close::<pages::store::AmazonPage>(&p.amazon, window, cx),
+            Page::Abandonware => close::<pages::abandonware::AbandonwarePage>(&p.abandonware, window, cx),
             Page::Steam => close::<pages::steam::SteamPage>(&p.steam, window, cx),
             Page::Xbox => close::<pages::xbox::XboxPage>(&p.xbox, window, cx),
             Page::BattleNet => close::<pages::clients::BattleNetPage>(&p.battlenet, window, cx),
@@ -984,6 +1002,7 @@ impl CollectionView {
             Page::Epic => self.pages.epic.clone(),
             Page::Gog => self.pages.gog.clone(),
             Page::Amazon => self.pages.amazon.clone(),
+            Page::Abandonware => self.pages.abandonware.clone(),
             Page::Steam => self.pages.steam.clone(),
             Page::Xbox => self.pages.xbox.clone(),
             Page::BattleNet => self.pages.battlenet.clone(),
@@ -1006,6 +1025,7 @@ impl CollectionView {
             Page::Epic => self.pages.epic.clone(),
             Page::Gog => self.pages.gog.clone(),
             Page::Amazon => self.pages.amazon.clone(),
+            Page::Abandonware => self.pages.abandonware.clone(),
             Page::Steam => self.pages.steam.clone(),
             Page::Xbox => self.pages.xbox.clone(),
             Page::BattleNet => self.pages.battlenet.clone(),

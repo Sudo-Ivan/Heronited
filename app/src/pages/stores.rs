@@ -25,13 +25,13 @@ use crate::services::steam_library::{SteamState, Summary};
 use crate::services::xbox_library::Found;
 
 /// The store pages, in the order of the list (and of LB / RB).
-pub const PAGES: [Page; 9] =
-    [Page::Steam, Page::Epic, Page::Gog, Page::Amazon, Page::Xbox, Page::BattleNet, Page::Ea, Page::Ubisoft, Page::Rockstar];
+pub const PAGES: [Page; 10] =
+    [Page::Steam, Page::Epic, Page::Gog, Page::Amazon, Page::Abandonware, Page::Xbox, Page::BattleNet, Page::Ea, Page::Ubisoft, Page::Rockstar];
 
 /// The list's groups: the stores Heronited signs in to or reads, then the
 /// ones whose own program runs (under Wine on Linux).
 const GROUPS: [(&str, &[Page]); 2] = [
-    (n_!("Stores"), &[Page::Steam, Page::Epic, Page::Gog, Page::Amazon, Page::Xbox]),
+    (n_!("Stores"), &[Page::Steam, Page::Epic, Page::Gog, Page::Amazon, Page::Abandonware, Page::Xbox]),
     (n_!("Store apps"), &[Page::BattleNet, Page::Ea, Page::Ubisoft, Page::Rockstar]),
 ];
 
@@ -141,6 +141,7 @@ fn glance_of(page: Page, cx: &App) -> Glance {
         }),
         Page::Gog => store(Store::Gog),
         Page::Amazon => store(Store::Amazon),
+        Page::Abandonware => glance(Dot::Off, tr!("Browse and download")),
         Page::Steam => crate::services::steam_library_started(cx).map_or_else(unknown, |s| {
             let s = s.read(cx);
             steam_glance(s.state(), &s.summary)
@@ -275,7 +276,8 @@ mod tests {
         let switch = |active, pad| super::switch_in(&PAGES, active, pad);
         assert_eq!(switch(Page::Steam, Pad::RB), Some(Page::Epic));
         assert_eq!(switch(Page::Epic, Pad::RB), Some(Page::Gog));
-        assert_eq!(switch(Page::Amazon, Pad::RB), Some(Page::Xbox));
+        assert_eq!(switch(Page::Amazon, Pad::RB), Some(Page::Abandonware));
+        assert_eq!(switch(Page::Abandonware, Pad::RB), Some(Page::Xbox));
         assert_eq!(switch(Page::Xbox, Pad::RB), Some(Page::BattleNet));
         assert_eq!(switch(Page::Rockstar, Pad::RB), Some(Page::Steam));
         assert_eq!(switch(Page::Steam, Pad::LB), Some(Page::Rockstar));

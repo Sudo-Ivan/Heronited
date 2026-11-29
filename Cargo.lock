@@ -4238,6 +4238,7 @@ dependencies = [
  "gpui-pre-linux",
  "gpui-pre-windows",
  "gpui-zoom",
+ "heronite-abandonware",
  "heronite-achievements",
  "heronite-amazon",
  "heronite-backup",
@@ -4288,6 +4289,22 @@ dependencies = [
  "tiny_http",
  "trash",
  "usvg 0.50.0",
+]
+
+[[package]]
+name = "heronite-abandonware"
+version = "1.9.0"
+dependencies = [
+ "anyhow",
+ "heronite-data",
+ "heronite-i18n",
+ "heronite-launch",
+ "heronite-platform",
+ "log",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "ureq",
 ]
 
 [[package]]

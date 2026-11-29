@@ -7,6 +7,7 @@
 //! UI thread, shared files only through the backend crates. Lay the content
 //! out with [`sheet`] so pages share the chrome, width and padding.
 
+pub mod abandonware;
 pub mod clients;
 pub mod commands;
 pub mod downloads;
@@ -41,6 +42,7 @@ pub enum Page {
     Epic,
     Gog,
     Amazon,
+    Abandonware,
     /// The Steam page of the Stores (the library read from the Steam client).
     Steam,
     /// The Xbox page of the Stores (Windows): the Microsoft Store and PC Game
@@ -68,6 +70,7 @@ impl Page {
             // Brands: not translated.
             Page::Gog => "GOG",
             Page::Amazon => "Amazon Games",
+            Page::Abandonware => "MyAbandonware",
             Page::Steam => "Steam",
             Page::Xbox => "Xbox",
             Page::BattleNet => "Battle.net",
@@ -88,6 +91,7 @@ impl Page {
             Page::Epic => Icon::BrandEpicGames,
             Page::Gog => Icon::BrandGog,
             Page::Amazon => Icon::BrandAmazon,
+            Page::Abandonware => Icon::BrandAbandonware,
             Page::Steam => Icon::BrandSteam,
             Page::Xbox => Icon::ShoppingBag,
             Page::BattleNet => Icon::BrandBattleNet,
@@ -109,6 +113,7 @@ impl Page {
             Page::Epic => supported(Feature::EpicStore),
             Page::Gog => supported(Feature::GogStore),
             Page::Amazon => supported(Feature::AmazonStore),
+            Page::Abandonware => supported(Feature::AbandonwareStore),
             Page::Xbox => supported(Feature::XboxStore),
             Page::BattleNet | Page::Ea | Page::Ubisoft | Page::Rockstar => supported(Feature::StoreClients),
             Page::WineManager => supported(Feature::Wine),
@@ -136,6 +141,7 @@ impl Page {
             "epic" => Some(Page::Epic),
             "gog" => Some(Page::Gog),
             "amazon" => Some(Page::Amazon),
+            "abandonware" => Some(Page::Abandonware),
             "steam" => Some(Page::Steam),
             "xbox" => Some(Page::Xbox),
             "battlenet" => Some(Page::BattleNet),

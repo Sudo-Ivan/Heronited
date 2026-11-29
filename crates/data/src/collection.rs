@@ -345,6 +345,7 @@ pub fn store_facet(source: Option<&str>, runner: &str, steam_entry: bool, also_o
         ("epic", _) | (_, "legendary") => "Epic Games",
         ("gog", _) | (_, "gog") => "GOG",
         ("amazon", _) | (_, "nile") => "Amazon Games",
+        ("abandonware", _) => "MyAbandonware",
         ("xbox", _) => "Xbox",
         (_, "zoom") => "Zoom Platform",
         ("emulator", _) => heronite_i18n::tr!("Emulated"),
@@ -756,6 +757,7 @@ mod tests {
         assert_eq!(stores("ubisoft", true), ["Ubisoft Connect", "Steam"]);
         assert_eq!(stores("rockstar", false), ["Rockstar Games"]);
         assert_eq!(stores("lutris", false), ["Lutris"]);
+        assert_eq!(stores("abandonware", false), ["MyAbandonware"]);
     }
 
     #[test]

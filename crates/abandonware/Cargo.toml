@@ -1,0 +1,24 @@
+[package]
+name = "heronite-abandonware"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MyAbandonware catalog search, login and downloads"
+
+[dependencies]
+heronite-data = { path = "../data" }
+heronite-platform = { path = "../platform" }
+heronite-i18n = { path = "../i18n" }
+heronite-launch = { path = "../launch" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+anyhow = "1"
+log = "0.4"
+ureq = "3"
+
+[dev-dependencies]
+heronite-data = { path = "../data", features = ["testing"] }
+tempfile = "3"
+
+[lints]
+workspace = true

@@ -25,9 +25,10 @@ pub const BEFORE_KEY: &str = "heroniteStoreFoldersBefore";
 pub const EPIC: &str = "epic";
 pub const GOG: &str = "gog";
 pub const AMAZON: &str = "amazon";
+pub const ABANDONWARE: &str = "abandonware";
 
 /// The stores whose games Heronite downloads itself.
-pub const INSTALLED_BY_HERONITE: [&str; 3] = [EPIC, GOG, AMAZON];
+pub const INSTALLED_BY_HERONITE: [&str; 4] = [EPIC, GOG, AMAZON, ABANDONWARE];
 
 /// The folder chosen for `store`, `~` expanded; `None` when it has none.
 pub fn own(global: &Settings, store: &str, home: &str) -> Option<String> {
