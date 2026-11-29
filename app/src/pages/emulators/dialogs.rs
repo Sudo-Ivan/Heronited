@@ -10,6 +10,7 @@ use super::{EmulatorsPage, Notice};
 use crate::dialogs::emulator_confirm::EmulatorConfirmDialog;
 use crate::dialogs::emulator_detect::DetectEmulatorsDialog;
 use crate::dialogs::emulator_edit::EmulatorEditDialog;
+use crate::dialogs::emulator_fetch::FetchEmulatorDialog;
 use crate::dialogs::rom_folder::RomFolderDialog;
 use crate::dialogs::srm_import::SrmImportDialog;
 use crate::dialogs::DialogEvent;
@@ -46,6 +47,15 @@ impl EmulatorsPage {
             Ok(d) => {
                 if let Some(e) = d.update(cx, |d, _| d.saved.take()) {
                     self.notice = Some(Notice { lines: vec![tr!("Saved {name}.", name = e.name)], error: false });
+                }
+                return;
+            }
+            Err(v) => v,
+        };
+        let view = match view.downcast::<FetchEmulatorDialog>() {
+            Ok(d) => {
+                if let Some(name) = d.update(cx, |d, _| d.installed.clone()) {
+                    self.notice = Some(Notice { lines: vec![tr!("Installed {name}.", name)], error: false });
                 }
                 return;
             }
@@ -115,6 +125,12 @@ impl EmulatorsPage {
                 self.notice = Some(Notice { lines: vec![text], error: false });
             }
         }
+    }
+
+    pub(super) fn open_fetch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let paths = self.ctx.data_paths.clone();
+        let view = cx.new(|cx| FetchEmulatorDialog::new(paths, cx));
+        self.open_dialog(view, window, cx);
     }
 
     pub(super) fn open_add_emulator(&mut self, window: &mut Window, cx: &mut Context<Self>) {

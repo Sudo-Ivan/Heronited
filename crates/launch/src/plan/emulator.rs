@@ -13,6 +13,16 @@ use crate::host::{run_mode, Os, RunMode};
 use crate::probe::Probe;
 use crate::settings::GameSettings;
 
+/// AppImages cannot mount themselves with FUSE inside Flatpak, so they unpack
+/// and run. Harmless outside the sandbox too.
+fn launch_env(executable: &str) -> Env {
+    let mut env = Env::new();
+    if executable.to_ascii_lowercase().ends_with(".appimage") {
+        env.insert("APPIMAGE_EXTRACT_AND_RUN".into(), "1".into());
+    }
+    env
+}
+
 #[allow(clippy::large_enum_variant)]
 pub(super) enum EmulatorOutcome {
     Plan(LaunchPlan),
@@ -174,7 +184,7 @@ pub(super) fn emulator_plan(
 
     EmulatorOutcome::Plan(LaunchPlan::Emulator {
         process: ProcessPlan {
-            command: Command { program, args, env: Env::new(), cwd },
+            command: Command { program, args, env: launch_env(&executable), cwd },
             stop: StopSpec { kill_patterns, commands: vec![] },
             ..Default::default()
         },
@@ -185,4 +195,15 @@ pub(super) fn emulator_plan(
             .unwrap_or_else(|| game.title.clone()),
         rom: rom_path,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::launch_env;
+
+    #[test]
+    fn appimages_unpack_instead_of_mounting() {
+        assert_eq!(launch_env("/data/pcsx2.AppImage").get("APPIMAGE_EXTRACT_AND_RUN").map(String::as_str), Some("1"));
+        assert!(launch_env("/usr/bin/pcsx2-qt").is_empty());
+    }
 }

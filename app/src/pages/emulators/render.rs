@@ -214,6 +214,18 @@ impl EmulatorsPage {
                 .child(div().flex().flex_col().child(title).child(div().text_size(px(12.)).text_color(theme::text_muted()).child(line)))
         };
         let menu = menu_panel(300.)
+            .child(
+                way(
+                    "emus-add-fetch",
+                    Icon::Download,
+                    tr!("Download an emulator\u{2026}"),
+                    tr!("Download a build from its project and check it before it is installed"),
+                )
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.menu = None;
+                    this.open_fetch(window, cx);
+                })),
+            )
             .child(way("emus-add-new", Icon::Add, tr!("Add emulator\u{2026}"), tr!("From the catalog, or any program")).on_click(
                 cx.listener(|this, _, window, cx| {
                     this.menu = None;
@@ -331,14 +343,25 @@ impl EmulatorsPage {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .gap(px(12.))
+                    .child(
+                        way(
+                            "emus-empty-fetch",
+                            Icon::Download,
+                            tr!("Download an emulator\u{2026}"),
+                            tr!("Download a build from its project and check it before it is installed"),
+                            true,
+                        )
+                        .on_click(cx.listener(|this, _, window, cx| this.open_fetch(window, cx))),
+                    )
                     .child(
                         way(
                             "emus-empty-detect",
                             Icon::TravelExplore,
                             tr!("Detect emulators\u{2026}"),
                             tr!("Find the emulators installed on this computer"),
-                            true,
+                            false,
                         )
                         .on_click(cx.listener(|this, _, window, cx| this.open_detect(window, cx))),
                     )

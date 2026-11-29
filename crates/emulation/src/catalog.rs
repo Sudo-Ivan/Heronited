@@ -434,6 +434,53 @@ static TABLE: &[D] = &[
         ],
     },
     D {
+        id: "dosbox",
+        name: "DOSBox Staging",
+        website: Some("https://github.com/dosbox-staging/dosbox-staging"),
+        binaries: &["dosbox", "dosbox-staging"],
+        win_binaries: &["dosbox.exe"],
+        win_folders: &["dosbox-staging", "DOSBox"],
+        core_dir_hints: None,
+        profiles: &[p("dos", "DOS", "msdos", "DOS", &["exe", "com", "bat", "conf", "cue", "iso", "img"])],
+    },
+    D {
+        id: "86box",
+        name: "86Box",
+        website: Some("https://86box.net/"),
+        binaries: &["86Box"],
+        win_binaries: &["86Box.exe"],
+        win_folders: &["86Box"],
+        core_dir_hints: None,
+        profiles: &[p("pc86", "PC", "pc", "PC", &["img", "vhd", "iso", "cfg"])],
+    },
+    D {
+        id: "ares",
+        name: "ares",
+        website: Some("https://ares-emu.net/"),
+        binaries: &["ares"],
+        win_binaries: &["ares.exe"],
+        win_folders: &["ares"],
+        core_dir_hints: None,
+        profiles: &[
+            p("snes", "SNES", "nintendo_super_nes", "Super Nintendo", &["sfc", "smc"]).cart(),
+            p("nes", "NES", "nintendo_nes", "Nintendo Entertainment System", &["nes", "fds"]).cart(),
+            p("gb", "Game Boy", "nintendo_gameboy", "Game Boy", &["gb", "gbc"]).cart(),
+            p("gba", "Game Boy Advance", "nintendo_gameboyadvance", "Game Boy Advance", &["gba"]).cart(),
+            p("md", "Mega Drive / Genesis", "sega_genesis", "Mega Drive", &["md", "gen", "smd"]).cart(),
+            p("n64", "Nintendo 64", "nintendo_64", "Nintendo 64", &["n64", "v64", "z64"]).cart(),
+        ],
+    },
+    D {
+        id: "sameboy",
+        name: "SameBoy",
+        website: Some("https://sameboy.github.io/"),
+        binaries: &["sameboy"],
+        win_binaries: &["sameboy.exe"],
+        win_folders: &["SameBoy"],
+        core_dir_hints: None,
+        profiles: &[p("gb", "Game Boy", "nintendo_gameboy", "Game Boy", &["gb", "gbc"]).cart()],
+    },
+    D {
         id: "custom",
         name: "Custom",
         website: None,
@@ -539,6 +586,10 @@ pub fn guess_definition_id(name: Option<&str>) -> String {
         ("gopher64", "gopher64"),
         ("epsxe", "epsxe"),
         ("desmume", "desmume"),
+        ("dosbox", "dosbox"),
+        ("86box", "86box"),
+        ("sameboy", "sameboy"),
+        ("ares", "ares"),
     ];
     for (needle, id) in ALIASES {
         if normalized.contains(needle) {
@@ -599,7 +650,7 @@ mod tests {
                 assert!(l.profiles.iter().any(|lp| lp.id == pr.id), "{}:{} missing in launch catalog", d.id, pr.id);
             }
         }
-        assert_eq!(emulator_definitions().len(), 25);
+        assert_eq!(emulator_definitions().len(), 29);
         let eden = definition_profile("eden", "switch").unwrap();
         assert_eq!(eden.arguments, "-f -g {ImagePath}");
         assert_eq!(eden.platform_id, "nintendo_switch");

@@ -302,6 +302,22 @@ static CATALOG: &[CatalogEmulator] = &[
             p("mame", RA),
         ],
     },
+    CatalogEmulator { id: "dosbox", flatpak_id: None, stop_pattern: Some("dosbox"), profiles: &[p("dos", "{ImagePath}")] },
+    CatalogEmulator { id: "86box", flatpak_id: None, stop_pattern: Some("86Box"), profiles: &[p("pc86", "{ImagePath}")] },
+    CatalogEmulator {
+        id: "ares",
+        flatpak_id: None,
+        stop_pattern: Some("ares"),
+        profiles: &[
+            p("snes", "{ImagePath}"),
+            p("nes", "{ImagePath}"),
+            p("gb", "{ImagePath}"),
+            p("gba", "{ImagePath}"),
+            p("md", "{ImagePath}"),
+            p("n64", "{ImagePath}"),
+        ],
+    },
+    CatalogEmulator { id: "sameboy", flatpak_id: None, stop_pattern: Some("sameboy"), profiles: &[p("gb", "{ImagePath}")] },
     CatalogEmulator { id: "custom", flatpak_id: None, stop_pattern: None, profiles: &[p("custom", "{ImagePath}")] },
 ];
 

@@ -18,6 +18,7 @@ pub mod catalog;
 pub mod detect;
 pub mod disc_id;
 pub mod discover;
+pub mod fetch;
 pub mod glob;
 pub mod import;
 mod iso;

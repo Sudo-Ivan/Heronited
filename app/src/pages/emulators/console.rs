@@ -59,6 +59,9 @@ impl EmulatorsPage {
         let busy = self.busy.is_some();
         let folders = self.total_folders();
         let mut rows = vec![
+            Row::action("fetch", tr!("Download an emulator\u{2026}"))
+                .desc(tr!("Download a build from its project and check it before it is installed"))
+                .icon(Icon::Download),
             Row::action("add", tr!("Add emulator\u{2026}")).desc(tr!("Pick one from the catalog or describe any program")).icon(Icon::Add),
             Row::action("detect", tr!("Detect emulators on this PC"))
                 .desc(if cfg!(windows) {
@@ -116,6 +119,7 @@ impl EmulatorsPage {
 
     fn console_activate(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         match id {
+            "fetch" => self.open_fetch(window, cx),
             "add" => self.open_add_emulator(window, cx),
             "detect" => self.open_detect(window, cx),
             "scan-folder" => {

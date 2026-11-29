@@ -21,6 +21,7 @@ pub mod detail_rows;
 pub mod emulator_confirm;
 pub mod emulator_detect;
 pub mod emulator_edit;
+pub mod emulator_fetch;
 pub mod epic_confirm;
 pub mod epic_import;
 pub mod epic_install;
