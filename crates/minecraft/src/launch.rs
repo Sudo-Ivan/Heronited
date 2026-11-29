@@ -336,14 +336,19 @@ mod tests {
         let account = Account::offline("Steve").unwrap();
         let spec = build(&root, &instance(), &version, &account, Path::new("/java/bin/java"), &QuickPlay::None).unwrap();
         let sep = classpath_separator();
-        let classpath = format!("/mc/libraries/com/example/core/1.0/core-1.0.jar{sep}/mc/versions/1.21.4/1.21.4.jar");
+        let path = |parts: &[&str]| parts.iter().fold(PathBuf::from("/mc"), |path, part| path.join(part)).to_string_lossy().into_owned();
+        let classpath = format!(
+            "{}{sep}{}",
+            PathBuf::from("/mc").join("libraries").join("com/example/core/1.0/core-1.0.jar").to_string_lossy().into_owned(),
+            path(&["versions", "1.21.4", "1.21.4.jar"])
+        );
         assert_eq!(
             spec.args,
             vec![
                 "-Xms512M",
                 "-Xmx2048M",
-                "-Dlog4j.configurationFile=/mc/assets/log_configs/client-1.12.xml",
-                "-Djava.library.path=/mc/natives/1.21.4",
+                &format!("-Dlog4j.configurationFile={}", path(&["assets", "log_configs", "client-1.12.xml"])),
+                &format!("-Djava.library.path={}", path(&["natives", "1.21.4"])),
                 "-cp",
                 &classpath,
                 "net.minecraft.client.main.Main",
@@ -351,7 +356,7 @@ mod tests {
                 "Steve",
             ]
         );
-        assert_eq!(spec.cwd, PathBuf::from("/mc/instances/test/minecraft"));
+        assert_eq!(spec.cwd, PathBuf::from("/mc").join("instances").join("test").join("minecraft"));
     }
 
     #[test]
@@ -394,21 +399,28 @@ mod tests {
         let version = fixture("legacy.json");
         let account = Account::offline("Steve").unwrap();
         let spec = build(&root, &instance(), &version, &account, Path::new("/java"), &QuickPlay::None).unwrap();
+        let sep = classpath_separator();
+        let path = |parts: &[&str]| parts.iter().fold(PathBuf::from("/mc"), |path, part| path.join(part)).to_string_lossy().into_owned();
+        let classpath = format!(
+            "{}{sep}{}",
+            PathBuf::from("/mc").join("libraries").join("com/example/legacy/1.0/legacy-1.0.jar").to_string_lossy().into_owned(),
+            path(&["versions", "1.7.10", "1.7.10.jar"])
+        );
         assert_eq!(
             spec.args,
             vec![
                 "-Xms512M",
                 "-Xmx2048M",
-                "-Djava.library.path=/mc/natives/1.7.10",
+                &format!("-Djava.library.path={}", path(&["natives", "1.7.10"])),
                 "-cp",
-                "/mc/libraries/com/example/legacy/1.0/legacy-1.0.jar:/mc/versions/1.7.10/1.7.10.jar",
+                &classpath,
                 "net.minecraft.client.main.Main",
                 "--username",
                 "Steve",
                 "--session",
                 "0",
                 "--gameDir",
-                "/mc/instances/test/minecraft",
+                &path(&["instances", "test", "minecraft"]),
             ]
         );
     }

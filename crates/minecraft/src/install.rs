@@ -295,6 +295,8 @@ mod tests {
         let artifact = native_artifact(lib).unwrap();
         #[cfg(target_os = "linux")]
         assert!(artifact.path.ends_with("natives-linux.jar"));
+        #[cfg(target_os = "windows")]
+        assert!(artifact.path.ends_with("natives-windows.jar"));
     }
 
     #[test]
