@@ -238,6 +238,6 @@ mod tests {
         let artifact = parse_authlib_latest(&json!({"download_url":"https://example/authlib.jar","checksums":{"sha256":"abc"}})).unwrap();
         assert_eq!(artifact.sha256, "abc");
         let root = Root::at("/mc");
-        assert_eq!(javaagent_arg(&root, ELY_API), format!("-javaagent:/mc/authlib/authlib-injector.jar={ELY_API}"));
+        assert_eq!(javaagent_arg(&root, ELY_API), format!("-javaagent:{}={ELY_API}", authlib_jar(&root).display()));
     }
 }
