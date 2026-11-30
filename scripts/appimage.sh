@@ -94,6 +94,7 @@ done
 # Libraries that stay on the system. libstdc++ is on the AppImage excludelist.
 GSR_SYSTEM="$SYSTEM_LIBS libstdc++.so.6 "
 queue=("${GSR_BINS[@]}")
+GSR_LIBS=()
 i=0
 while [[ $i -lt ${#queue[@]} ]]; do
   elf=${queue[$i]}
@@ -104,9 +105,12 @@ while [[ $i -lt ${#queue[@]} ]]; do
     path=$(ldd "$elf" | awk -v lib="$lib" '$1 == lib { print $3; exit }')
     [[ -f $path ]] || { echo "appimage.sh: $lib needed by ${elf#"$APPDIR"/} was not found" >&2; exit 1; }
     install -m644 "$path" "$APPDIR/usr/lib/gsr/$lib"
-    patchelf --set-rpath '$ORIGIN' "$APPDIR/usr/lib/gsr/$lib"
+    GSR_LIBS+=("$APPDIR/usr/lib/gsr/$lib")
     queue+=("$APPDIR/usr/lib/gsr/$lib")
   done < <(readelf -d "$elf" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
+done
+for lib in "${GSR_LIBS[@]}"; do
+  patchelf --set-rpath '$ORIGIN' "$lib"
 done
 
 install -Dm644 LICENSE "$APPDIR/usr/share/doc/heronite/LICENSE"
