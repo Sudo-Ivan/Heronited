@@ -194,7 +194,7 @@ fn parse_lnk(bytes: &[u8]) -> Option<Lnk> {
         let raw = bytes.get(at..at + len)?;
         at += len;
         Some(if unicode {
-            String::from_utf16_lossy(&raw.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>())
+            String::from_utf16_lossy(&utf16_units(raw).collect::<Vec<_>>())
         } else {
             raw.iter().map(|&c| if c.is_ascii() { c as char } else { '?' }).collect()
         })
@@ -208,13 +208,17 @@ fn parse_lnk(bytes: &[u8]) -> Option<Lnk> {
     Some(Lnk { target, arguments, working_dir: working })
 }
 
+fn utf16_units(bytes: &[u8]) -> impl Iterator<Item = u16> + '_ {
+    (0..bytes.len() / 2).map(|i| u16::from_le_bytes([bytes[i * 2], bytes[i * 2 + 1]]))
+}
+
 fn ansi_z(bytes: &[u8]) -> String {
     let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
     bytes[..end].iter().map(|&c| if c.is_ascii() { c as char } else { '?' }).collect()
 }
 
 fn utf16z(bytes: &[u8]) -> String {
-    let units: Vec<u16> = bytes.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|&c| c != 0).collect();
+    let units: Vec<u16> = utf16_units(bytes).take_while(|&c| c != 0).collect();
     String::from_utf16_lossy(&units)
 }
 
@@ -400,6 +404,7 @@ mod tests {
         assert_eq!(resolve(&probe, base, "Other/Game.exe"), under(base, "Other/Game.exe"));
     }
 
+    #[cfg(unix)]
     fn lnk_bytes(target: &str, working: &str, arguments: &str) -> Vec<u8> {
         fn wide(text: &str) -> Vec<u8> {
             text.encode_utf16().flat_map(u16::to_le_bytes).collect()
