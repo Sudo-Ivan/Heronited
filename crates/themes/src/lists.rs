@@ -339,7 +339,7 @@ pub fn origin_among(lists: &ThemeLists, in_use: &[(String, bool)], list: Option<
     match list {
         None => Origin::File,
         Some(u) if is_local(u) => Origin::Local(u.to_owned()),
-        Some(HERONITE_THEMES_LIST) => Origin::Heronite,
+        Some(HERONITE_THEMES_LIST) => Origin::Heronited,
         Some(u) if u == lists.builtin || in_use.iter().any(|(x, _)| x == u) => Origin::List(u.to_owned()),
         Some(u) => Origin::GoneList(u.to_owned()),
     }
@@ -598,7 +598,7 @@ mod tests {
         let lists = ThemeLists::new("/repo/extensions/themes/index.json", Http::default());
         let in_use = vec![(lists.builtin.clone(), true), ("https://a.org/i.json".to_owned(), false)];
         assert_eq!(origin_among(&lists, &in_use, None), Origin::File);
-        assert_eq!(origin_among(&lists, &in_use, Some(HERONITE_THEMES_LIST)), Origin::Heronite);
+        assert_eq!(origin_among(&lists, &in_use, Some(HERONITE_THEMES_LIST)), Origin::Heronited);
         assert_eq!(
             origin_among(&lists, &in_use, Some("/repo/extensions/themes/index.json")),
             Origin::Local("/repo/extensions/themes/index.json".into())

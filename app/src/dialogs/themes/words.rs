@@ -71,12 +71,12 @@ pub fn list_detail(e: &ListError) -> Option<String> {
     }
 }
 
-/// The origin of a list's entry: the Heronite list only at its address.
+/// The origin of a list's entry: the Heronited list only at its address.
 pub fn list_origin(url: &str, builtin: bool) -> Origin {
     if is_local(url) {
         Origin::Local(url.to_owned())
     } else if builtin && url == HERONITE_THEMES_LIST {
-        Origin::Heronite
+        Origin::Heronited
     } else {
         Origin::List(url.to_owned())
     }
@@ -86,7 +86,7 @@ pub fn list_origin(url: &str, builtin: bool) -> Origin {
 /// computer that is this repository's own.
 pub fn origin(o: &Origin, checkout: bool) -> String {
     match o {
-        Origin::Heronite => tr!("From the Heronite list").into(),
+        Origin::Heronited => tr!("From the Heronited list").into(),
         Origin::List(url) => tr!("From {host}", host = host_of(url)),
         Origin::GoneList(url) => tr!("From {host}, a list you removed", host = host_of(url)),
         Origin::File => tr!("Installed from a file").into(),
@@ -98,27 +98,27 @@ pub fn origin(o: &Origin, checkout: bool) -> String {
 /// What that origin guarantees.
 pub fn guarantee(o: &Origin) -> String {
     match o {
-        Origin::Heronite => tr!("Its package is checked against the Heronite list (SHA-256) before anything is installed.").into(),
+        Origin::Heronited => tr!("Its package is checked against the Heronited list (SHA-256) before anything is installed.").into(),
         Origin::List(_) | Origin::GoneList(_) => {
-            tr!("Its package is checked against this list (SHA-256), but Heronite does not know who keeps the list.").into()
+            tr!("Its package is checked against this list (SHA-256), but Heronited does not know who keeps the list.").into()
         }
-        Origin::File => tr!("Nobody checked this file. A theme only changes how Heronite looks: nothing in it runs.").into(),
+        Origin::File => tr!("Nobody checked this file. A theme only changes how Heronited looks: nothing in it runs.").into(),
         Origin::Local(_) => tr!("Its files are read from the folder of this list and checked against it (SHA-256).").into(),
     }
 }
 
 /// Whether the origin deserves the caution colour.
 pub fn cautious(o: &Origin) -> bool {
-    !matches!(o, Origin::Heronite | Origin::Local(_))
+    !matches!(o, Origin::Heronited | Origin::Local(_))
 }
 
-/// What a list is called: "The Heronite list", its host, or a list on this
+/// What a list is called: "The Heronited list", its host, or a list on this
 /// computer.
 pub fn list_name(url: &str, builtin: bool, checkout: bool) -> String {
     match list_origin(url, builtin) {
         Origin::Local(_) if checkout => tr!("This copy of the repository").into(),
         Origin::Local(_) => tr!("A list on this computer").into(),
-        Origin::Heronite => tr!("The Heronite list").into(),
+        Origin::Heronited => tr!("The Heronited list").into(),
         _ => host_of(url),
     }
 }
