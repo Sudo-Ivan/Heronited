@@ -2,6 +2,8 @@
   "This GOG game is not installed": "Dieses GOG-Spiel ist nicht installiert",
   "This Amazon game is not installed": "Dieses Amazon-Spiel ist nicht installiert",
   "The game's launch information was not found: {path}": "Die Startinformationen des Spiels wurden nicht gefunden: {path}",
+  "The game's executable was not found: {path}": "Die ausführbare Datei des Spiels wurde nicht gefunden: {path}",
+  "The game's shortcut could not be read: {path}": "Die Verknüpfung des Spiels konnte nicht gelesen werden: {path}",
   "Could not prepare the game's installers: {error}": "Die Installer des Spiels konnten nicht vorbereitet werden: {error}",
   "Installing Redistributables ({store})": "Redistributables werden installiert ({store})",
   "Open the Amazon sign-in page first": "Öffne zuerst die Amazon-Anmeldeseite",
