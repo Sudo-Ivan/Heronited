@@ -105,6 +105,20 @@ fn honeypot_fields(html: &str) -> Vec<(String, String)> {
     out
 }
 
+fn attr_value(tag: &str, name: &str) -> Option<String> {
+    let needle = format!("{name}=\"");
+    let at = tag.find(&needle)? + needle.len();
+    let end = tag[at..].find('"')? + at;
+    Some(tag[at..end].to_string())
+}
+
+fn hidden_input_value(html: &str, id: &str) -> Option<String> {
+    let id_at = html.find(&format!("id=\"{id}\""))?;
+    let start = html[..id_at].rfind("<input")?;
+    let end = html[id_at..].find('>')? + id_at;
+    attr_value(&html[start..end], "value").filter(|value| !value.is_empty())
+}
+
 fn typesense_key() -> Result<Option<String>> {
     let slot = SEARCH_KEY.get_or_init(|| Mutex::new(None));
     let mut guard = slot.lock().unwrap();
@@ -115,15 +129,15 @@ fn typesense_key() -> Result<Option<String>> {
         let mut session = Session::anonymous();
         get(&mut session, "/", None)?
     };
-    let key = html
-        .split("id=\"tsQsKey\"")
-        .nth(1)
-        .and_then(|s| s.split("value=\"").nth(1))
-        .and_then(|s| s.split('"').next())
-        .map(str::to_string)
-        .or_else(|| html.split("keysUrl").nth(1).and_then(|s| s.split('\"').nth(1)).map(str::to_string));
+    let key = hidden_input_value(&html, "tsQsKey");
     *guard = key.clone();
     Ok(key)
+}
+
+fn clear_typesense_key() {
+    if let Some(slot) = SEARCH_KEY.get() {
+        *slot.lock().unwrap() = None;
+    }
 }
 
 pub fn search(query: &str) -> Result<Vec<Hit>> {
@@ -132,9 +146,21 @@ pub fn search(query: &str) -> Result<Vec<Hit>> {
         return Ok(Vec::new());
     }
     if let Ok(Some(key)) = typesense_key() {
-        if let Ok(hits) = search_typesense(q, &key) {
-            if !hits.is_empty() {
-                return Ok(hits);
+        match search_typesense(q, &key) {
+            Ok(hits) if !hits.is_empty() => return Ok(hits),
+            Ok(_) => {}
+            Err(first_error) => {
+                clear_typesense_key();
+                if let Ok(Some(fresh)) = typesense_key() {
+                    if fresh != key {
+                        if let Ok(hits) = search_typesense(q, &fresh) {
+                            if !hits.is_empty() {
+                                return Ok(hits);
+                            }
+                        }
+                    }
+                }
+                log::debug!("MyAbandonware quick search failed: {first_error:#}");
             }
         }
     }
@@ -146,12 +172,12 @@ fn search_typesense(query: &str, key: &str) -> Result<Vec<Hit>> {
         "searches": [{
             "collection": "games",
             "q": query,
-            "query_by": "name,alternate_names",
+            "query_by": "name,alt_names",
             "per_page": 40
         }]
     });
     let resp = agent()
-        .post("https://ts.myabandonware.com/qs/multi_search")
+        .post("https://ts.myabandonware.com/multi_search")
         .header("X-TYPESENSE-API-KEY", key)
         .header("Content-Type", "application/json")
         .send(body.to_string())?;
@@ -170,7 +196,8 @@ fn parse_typesense(text: &str) -> Result<Vec<Hit>> {
         let doc = h.get("document").unwrap_or(&h);
         let title = doc.get("name").or_else(|| doc.get("title")).and_then(serde_json::Value::as_str).unwrap_or("").to_string();
         let slug = doc
-            .get("slug")
+            .get("short_url")
+            .or_else(|| doc.get("slug"))
             .or_else(|| doc.get("url"))
             .and_then(serde_json::Value::as_str)
             .unwrap_or("")
@@ -387,5 +414,24 @@ mod tests {
         assert!(seen[0].contains("/game/test"));
         assert!(seen[1].contains("/download/"));
         assert_eq!(std::fs::read(&dest).unwrap(), b"data");
+    }
+
+    #[test]
+    fn the_search_key_is_read_whatever_order_the_input_attributes_have() {
+        let html = r#"<input type="hidden" value="scoped-key" id="tsQsKey"/><input id="other" value="other"/>"#;
+        assert_eq!(hidden_input_value(html, "tsQsKey").as_deref(), Some("scoped-key"));
+        let html = r#"<input id="tsQsKey" type="hidden" value="scoped-key"/>"#;
+        assert_eq!(hidden_input_value(html, "tsQsKey").as_deref(), Some("scoped-key"));
+    }
+
+    #[test]
+    fn typesense_hits_use_the_current_document_shape() {
+        let json = r#"{"results":[{"hits":[{"document":{"name":"Doom","short_url":"doom-1nd","year":1993,"platforms":["DOS","3DO"]}}]}]}"#;
+        let hits = parse_typesense(json).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].title, "Doom");
+        assert_eq!(hits[0].slug, "doom-1nd");
+        assert_eq!(hits[0].year, Some(1993));
+        assert_eq!(hits[0].platforms, vec!["DOS", "3DO"]);
     }
 }
