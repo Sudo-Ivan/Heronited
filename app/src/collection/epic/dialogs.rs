@@ -115,6 +115,7 @@ impl CollectionView {
                 .flatten();
             spec.toggles.push(Toggle {
                 label: tr!("Remove prefix: {prefix}", prefix),
+                middle_ellipsis: true,
                 value: false,
                 disabled: protect || shared.is_some(),
                 note: Some(if protect {
@@ -131,6 +132,7 @@ impl CollectionView {
             label: tr!("Erase settings and remove log").into(),
             value: false,
             disabled: false,
+            middle_ellipsis: false,
             note: Some(tr!("Note: This can't be undone. Any modified settings will be forgotten and log will be deleted.").into()),
         });
         spec.confirm = Some(tr!("Uninstall").into());

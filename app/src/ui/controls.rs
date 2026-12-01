@@ -80,6 +80,17 @@ pub fn toggle_row(id: impl Into<ElementId>, label: impl Into<SharedString>, desc
     row(label, description, sw).id(id).cursor_pointer()
 }
 
+pub(crate) fn toggle_row_middle_ellipsis(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    description: Option<&str>,
+    on: bool,
+) -> Stateful<Div> {
+    let id: ElementId = id.into();
+    let sw = toggle(SharedString::from(format!("{id}-sw")), on, false);
+    row_with_mode(label.into(), description, None, sw, true).id(id).cursor_pointer()
+}
+
 /// A [`toggle_row`] without description and with less padding.
 pub fn checkbox(id: impl Into<ElementId>, checked: bool, label: impl Into<SharedString>) -> Stateful<Div> {
     toggle_row(id, label, None, checked).py(px(7.))
@@ -127,9 +138,25 @@ pub fn icon_badge(ic: Icon) -> Div {
 pub const ROW_LABEL_MIN_W: f32 = 200.;
 
 fn row_with(label: SharedString, description: Option<&str>, after_label: Option<AnyElement>, control: impl IntoElement) -> Div {
+    row_with_mode(label, description, after_label, control, false)
+}
+
+fn row_with_mode(
+    label: SharedString,
+    description: Option<&str>,
+    after_label: Option<AnyElement>,
+    control: impl IntoElement,
+    middle_ellipsis: bool,
+) -> Div {
+    let flash = super::find::flash(&label, 8.);
+    let label = if middle_ellipsis {
+        div().flex_1().min_w_0().whitespace_nowrap().overflow_hidden().text_ellipsis_middle().child(label).into_any_element()
+    } else {
+        label.into_any_element()
+    };
     div()
         .relative()
-        .children(super::find::flash(&label, 8.))
+        .children(flash)
         .flex()
         // A control too wide for the label beside it goes under it (narrow window).
         .flex_wrap()

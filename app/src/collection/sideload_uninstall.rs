@@ -112,6 +112,7 @@ fn confirm_spec(job: &Job, plan: &UninstallPlan) -> Confirm {
                 label: tr!("Delete the game files").into(),
                 value: t.removable(),
                 disabled: false,
+                middle_ellipsis: false,
                 note: Some(match &t.blocked {
                     Some(why) => why.clone(),
                     None => tr!("Everything in the folder below is deleted. This can't be undone.").into(),
@@ -127,6 +128,7 @@ fn confirm_spec(job: &Job, plan: &UninstallPlan) -> Confirm {
     if let Some(t) = &plan.prefix {
         spec.toggles.push(Toggle {
             label: tr!("Remove prefix: {path}", path = t.path.display()),
+            middle_ellipsis: true,
             value: t.removable(),
             disabled: !t.removable(),
             note: Some(match &t.blocked {

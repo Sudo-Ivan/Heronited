@@ -23,6 +23,7 @@ pub struct Toggle {
     pub label: String,
     pub value: bool,
     pub disabled: bool,
+    pub middle_ellipsis: bool,
     /// Shown under the label when set (why it is disabled).
     pub note: Option<String>,
 }
@@ -134,8 +135,16 @@ impl Render for EpicConfirmDialog {
             let mut rows: Vec<AnyElement> = Vec::new();
             for (i, t) in self.spec.toggles.iter().enumerate() {
                 let on = self.toggles[i];
-                let row =
-                    crate::ui::controls::toggle_row(SharedString::from(format!("{id}-toggle-{i}")), t.label.clone(), t.note.as_deref(), on);
+                let row = if t.middle_ellipsis {
+                    crate::ui::controls::toggle_row_middle_ellipsis(
+                        SharedString::from(format!("{id}-toggle-{i}")),
+                        t.label.clone(),
+                        t.note.as_deref(),
+                        on,
+                    )
+                } else {
+                    crate::ui::controls::toggle_row(SharedString::from(format!("{id}-toggle-{i}")), t.label.clone(), t.note.as_deref(), on)
+                };
                 rows.push(
                     if t.disabled {
                         row.opacity(0.55).cursor_not_allowed()
