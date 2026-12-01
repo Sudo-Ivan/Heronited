@@ -92,7 +92,7 @@ fn offline_steps(app_name: &str, install_path: &str, dir: &Path, saved: Option<&
             "/NORESTART".into(),
             "/SUPPRESSMSGBOXES".into(),
             "/NOCANCEL".into(),
-            format!("/DIR={install_path}"),
+            format!("/DIR={}", wine_path(install_path)),
             format!("/Language={name}"),
             format!("/LANG={name}"),
             format!("/ProductId={}", product.product_id),
@@ -177,6 +177,16 @@ fn ensure_redist(gogdl: &Gogdl, dir: &Path, deps: &[String]) -> Result<Value> {
         return Err(anyhow!(tr!("Could not download the Windows components this game needs: {error}", error = why)));
     }
     Ok(json_store::read_value(&manifest_path).unwrap_or(Value::Null))
+}
+
+/// The form of an absolute Unix path a Windows program inside Wine can use:
+/// the root filesystem is its `Z:` drive. Windows paths are left as they are.
+fn wine_path(path: &str) -> String {
+    if path.starts_with('/') {
+        format!("Z:{}", path.replace('/', "\\"))
+    } else {
+        path.to_string()
+    }
 }
 
 /// Redistributables under `__redist` are the ones gogdl downloads next to the
@@ -268,7 +278,7 @@ impl Ctx<'_> {
     fn flags(&self, product_id: &str, lang_name: &str, build_id: &str, lang_code: Option<&str>, support: Option<&Path>) -> Vec<String> {
         let mut flags: Vec<String> = vec![
             "/VERYSILENT".into(),
-            format!("/DIR={}", self.install_path),
+            format!("/DIR={}", wine_path(self.install_path)),
             format!("/Language={lang_name}"),
             format!("/LANG={lang_name}"),
             format!("/ProductId={product_id}"),
@@ -280,7 +290,7 @@ impl Ctx<'_> {
             flags.push(format!("/lang-code={code}"));
         }
         if let Some(dir) = support {
-            flags.push(format!("/supportDir={}", dir.display()));
+            flags.push(format!("/supportDir={}", wine_path(&dir.to_string_lossy())));
         }
         flags.extend(["/nodesktopshorctut".into(), "/nodesktopshortcut".into()]);
         flags
@@ -303,7 +313,11 @@ impl Ctx<'_> {
                 .iter()
                 .map(|pid| {
                     let mut parts = vec![exe.display().to_string()];
-                    parts.extend(self.flags(pid, &name, &build_id, Some(&self.language), Some(&self.support_dir)));
+                    // gogdl writes the support files of every product below
+                    // `<support>/<app>/<product>`; the interpreter reads that
+                    // product's folder, not the app-level parent.
+                    let support = self.support_dir.join(pid);
+                    parts.extend(self.flags(pid, &name, &build_id, Some(&self.language), Some(&support)));
                     self.step(parts)
                 })
                 .collect();
@@ -453,10 +467,18 @@ mod tests {
         World { _dir: dir, paths, tool, gogdl, game: game.display().to_string() }
     }
 
+    fn win(path: &str) -> String {
+        if path.starts_with('/') {
+            format!("Z:{}", path.replace('/', "\\"))
+        } else {
+            path.to_string()
+        }
+    }
+
     fn flags(w: &World, pid: &str, build: &str, lang: &str, code: Option<&str>, support: bool) -> Vec<String> {
         let mut v = vec![
             "/VERYSILENT".to_string(),
-            format!("/DIR={}", w.game),
+            format!("/DIR={}", win(&w.game)),
             format!("/Language={lang}"),
             format!("/LANG={lang}"),
             format!("/ProductId={pid}"),
@@ -468,7 +490,7 @@ mod tests {
             v.push(format!("/lang-code={c}"));
         }
         if support {
-            v.push(format!("/supportDir={}", w.gogdl.support_dir("42").display()));
+            v.push(format!("/supportDir={}", win(&w.gogdl.support_dir("42").join(pid).to_string_lossy())));
         }
         v.extend(["/nodesktopshorctut".into(), "/nodesktopshortcut".into()]);
         v
@@ -627,6 +649,12 @@ mod tests {
     }
 
     #[test]
+    fn unix_paths_in_installer_flags_are_windows_visible() {
+        assert_eq!(wine_path("/mnt/drive1/Games/The Game"), r"Z:\mnt\drive1\Games\The Game");
+        assert_eq!(wine_path(r"C:\Games\The Game"), r"C:\Games\The Game");
+    }
+
+    #[test]
     fn command_lines_are_split_like_a_shell() {
         assert_eq!(split_args("/q /norestart"), ["/q", "/norestart"]);
         assert_eq!(split_args("  a  \"b c\" 'd e'f \"\" "), ["a", "b c", "d ef", ""]);
@@ -684,7 +712,7 @@ mod tests {
             assert!(step.parts.iter().any(|p| p == flag), "{flag}");
         }
         for flag in [
-            format!("/DIR={}", w.game),
+            format!("/DIR={}", win(&w.game)),
             "/Language=German".to_string(),
             "/LANG=German".to_string(),
             "/ProductId=42".to_string(),

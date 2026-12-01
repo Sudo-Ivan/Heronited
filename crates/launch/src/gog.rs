@@ -98,15 +98,150 @@ fn is_linux(game: &GameInfo) -> bool {
 }
 
 /// The play task of a Windows build: program, arguments and working folder.
-fn play_task(probe: &dyn Probe, install_path: &str, app: &str, windows: bool) -> Result<(String, Vec<String>, String), String> {
+fn play_task(
+    probe: &dyn Probe,
+    install_path: &str,
+    app: &str,
+    windows: bool,
+    wine_prefix: Option<&str>,
+) -> Result<(String, Vec<String>, String), String> {
     let info = info_file(install_path, app);
     let Some(task) = probe.read_head(&info, 4 << 20).and_then(|b| primary_task(&String::from_utf8_lossy(&b))) else {
         return Err(tr!("The game's launch information was not found: {path}", path = info));
     };
-    let exe = resolve(probe, install_path, &task.path);
-    let cwd = task.working_dir.as_deref().map(|d| resolve(probe, install_path, d)).unwrap_or_else(|| install_path.to_string());
-    let args = if windows { split_windows_args(&task.arguments) } else { split_args(&task.arguments) };
+    let mut exe = resolve(probe, install_path, &task.path);
+    let mut arguments = task.arguments.clone();
+    let working_dir = task.working_dir.clone();
+    let mut shortcut_cwd = None;
+    if exe.to_ascii_lowercase().ends_with(".lnk") && probe.exists(&exe) {
+        let Some(bytes) = probe.read_head(&exe, 1 << 20) else {
+            return Err(tr!("The game's shortcut could not be read: {path}", path = exe));
+        };
+        let Some(link) = parse_lnk(&bytes) else {
+            return Err(tr!("The game's shortcut could not be read: {path}", path = exe));
+        };
+        exe = windows_target_to_host(&link.target, wine_prefix).unwrap_or(link.target);
+        if !link.arguments.is_empty() {
+            arguments = if arguments.is_empty() { link.arguments } else { format!("{arguments} {}", link.arguments) };
+        }
+        if working_dir.is_none() {
+            shortcut_cwd = link.working_dir.and_then(|d| windows_target_to_host(&d, wine_prefix).or(Some(d)));
+        }
+    }
+    if !probe.exists(&exe) {
+        return Err(tr!("The game's executable was not found: {path}", path = exe));
+    }
+    let cwd = shortcut_cwd
+        .or_else(|| working_dir.as_deref().map(|d| resolve(probe, install_path, d)))
+        .unwrap_or_else(|| install_path.to_string());
+    let args = if windows { split_windows_args(&arguments) } else { split_args(&arguments) };
     Ok((exe, args, cwd))
+}
+
+/// The target, arguments and working folder of a Windows `.lnk`, read without
+/// the shell. Only the local-base-path form installers write is understood.
+struct Lnk {
+    target: String,
+    arguments: String,
+    working_dir: Option<String>,
+}
+
+fn parse_lnk(bytes: &[u8]) -> Option<Lnk> {
+    let u16le = |at: usize| bytes.get(at..at + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    let u32le = |at: usize| bytes.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    if bytes.len() < 0x4c || u32le(0) != Some(0x4c) {
+        return None;
+    }
+    let flags = u32le(0x14)?;
+    let mut at = 0x4c;
+    if flags & 1 != 0 {
+        at += 2 + u16le(at)? as usize;
+    }
+    let mut target = String::new();
+    let mut link_info_end = at;
+    if flags & 2 != 0 {
+        let start = at;
+        let size = u32le(start)? as usize;
+        let header = u32le(start + 4)? as usize;
+        if size < header || start.checked_add(size)? > bytes.len() {
+            return None;
+        }
+        let info_flags = u32le(start + 8)?;
+        if info_flags & 1 != 0 {
+            let unicode = header >= 0x24 && flags & 0x80 != 0;
+            let base_offset = if unicode { u32le(start + 28)? } else { u32le(start + 16)? };
+            let base_at = start.checked_add(base_offset as usize)?;
+            if unicode && base_offset != 0 {
+                target = utf16z(&bytes[base_at..start + size]);
+            } else if base_offset != 0 {
+                target = ansi_z(&bytes[base_at..start + size]);
+            }
+        }
+        link_info_end = start + size;
+    }
+    if target.is_empty() {
+        return None;
+    }
+    at = link_info_end;
+    let unicode = flags & 0x80 != 0;
+    let mut string_data = |present: u32| -> Option<String> {
+        if flags & present == 0 {
+            return Some(String::new());
+        }
+        let chars = u16le(at)? as usize;
+        at += 2;
+        let len = chars * if unicode { 2 } else { 1 };
+        let raw = bytes.get(at..at + len)?;
+        at += len;
+        Some(if unicode {
+            String::from_utf16_lossy(&raw.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>())
+        } else {
+            raw.iter().map(|&c| if c.is_ascii() { c as char } else { '?' }).collect()
+        })
+    };
+    // NAME_STRING, RELATIVE_PATH_STRING and WORKING_DIR_STRING come before
+    // COMMAND_LINE_ARGUMENTS in Shell Link string data.
+    let _name = string_data(0x4)?;
+    let _relative = string_data(0x10)?;
+    let working = string_data(0x20).filter(|s| !s.is_empty());
+    let arguments = string_data(0x40)?;
+    Some(Lnk { target, arguments, working_dir: working })
+}
+
+fn ansi_z(bytes: &[u8]) -> String {
+    let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
+    bytes[..end].iter().map(|&c| if c.is_ascii() { c as char } else { '?' }).collect()
+}
+
+fn utf16z(bytes: &[u8]) -> String {
+    let units: Vec<u16> = bytes.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|&c| c != 0).collect();
+    String::from_utf16_lossy(&units)
+}
+
+/// A Windows target as the host path Wine uses for it. `Z:` is the host root;
+/// other drives are read from the prefix's `dosdevices` when possible.
+fn windows_target_to_host(target: &str, wine_prefix: Option<&str>) -> Option<String> {
+    if cfg!(windows) {
+        return Some(target.to_string());
+    }
+    let t = target.replace('\\', "/");
+    let drive = t.as_bytes();
+    if drive.len() < 3 || drive[1] != b':' || drive[2] != b'/' {
+        return Some(t);
+    }
+    let letter = (drive[0] as char).to_ascii_lowercase();
+    let rest = t[2..].trim_start_matches('/').to_string();
+    if letter == 'z' {
+        return Some(format!("/{rest}"));
+    }
+    let prefix = wine_prefix?;
+    for devices in [format!("{prefix}/pfx/dosdevices"), format!("{prefix}/dosdevices")] {
+        let link = std::path::Path::new(&devices).join(format!("{letter}:"));
+        if let Ok(root) = std::fs::read_link(&link) {
+            return Some(root.join(rest).to_string_lossy().into_owned());
+        }
+    }
+    None
 }
 
 /// A Windows build on Windows: its play task started as it is, from its
@@ -124,7 +259,7 @@ fn native_windows(
     let app = game.app_name.as_str();
     let (exe, mut args, cwd) = match override_exe {
         Some(exe) => (exe, Vec::new(), None),
-        None => match play_task(probe, install_path, app, true) {
+        None => match play_task(probe, install_path, app, true, None) {
             Ok((exe, args, cwd)) => (exe, args, Some(cwd)),
             Err(why) => return LaunchPlan::Unavailable(why),
         },
@@ -180,7 +315,7 @@ pub fn build(ctx: &PlanContext, probe: &dyn Probe, game: &GameInfo, settings: &G
             let cwd = crate::emulators::node_dirname(&exe);
             (exe, Vec::new(), cwd)
         }
-        None => match play_task(probe, install_path, app, false) {
+        None => match play_task(probe, install_path, app, false, Some(&settings.wine_prefix)) {
             Ok(task) => task,
             Err(why) => return LaunchPlan::Unavailable(why),
         },
@@ -263,6 +398,76 @@ mod tests {
         let found = if cfg!(windows) { "Bin/Game.exe" } else { "BIN/game.EXE" };
         assert_eq!(resolve(&probe, base, "Bin/Game.exe"), under(base, found));
         assert_eq!(resolve(&probe, base, "Other/Game.exe"), under(base, "Other/Game.exe"));
+    }
+
+    fn lnk_bytes(target: &str, working: &str, arguments: &str) -> Vec<u8> {
+        fn wide(text: &str) -> Vec<u8> {
+            text.encode_utf16().flat_map(u16::to_le_bytes).collect()
+        }
+        let mut out = vec![0u8; 0x4c];
+        out[..4].copy_from_slice(&0x4cu32.to_le_bytes());
+        // HasLinkInfo | HasWorkingDir | HasArguments | IsUnicode.
+        out[0x14..0x18].copy_from_slice(&0xe2u32.to_le_bytes());
+        let target = wide(target);
+        let header = 0x24usize;
+        let suffix_at = header;
+        let target_at = suffix_at + 1;
+        let size = target_at + target.len() + 2;
+        let mut info = vec![0u8; size];
+        info[0..4].copy_from_slice(&(size as u32).to_le_bytes());
+        info[4..8].copy_from_slice(&(header as u32).to_le_bytes());
+        info[8..12].copy_from_slice(&1u32.to_le_bytes());
+        info[24..28].copy_from_slice(&(suffix_at as u32).to_le_bytes());
+        info[28..32].copy_from_slice(&(target_at as u32).to_le_bytes());
+        info[target_at..target_at + target.len()].copy_from_slice(&target);
+        out.extend(info);
+        for text in [working, arguments] {
+            let raw = wide(text);
+            out.extend((text.chars().count() as u16).to_le_bytes());
+            out.extend(raw);
+        }
+        out
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn shortcuts_resolve_to_their_windows_target() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().to_str().unwrap().replace('/', "\\");
+        let target = format!(r"Z:{base}\bin\game.exe");
+        let bytes = lnk_bytes(&target, &format!(r"Z:{base}"), "-fast");
+        let link = parse_lnk(&bytes).unwrap();
+        assert_eq!(link.target, target);
+        assert_eq!(link.arguments, "-fast");
+        assert_eq!(link.working_dir.as_deref(), Some(format!(r"Z:{base}").as_str()));
+        assert_eq!(windows_target_to_host(&link.target, None).unwrap(), format!("{}/bin/game.exe", dir.path().display()));
+
+        let host_game = dir.path().join("bin/game.exe");
+        let shortcut = dir.path().join("Launch Game.lnk");
+        let probe = crate::probe::FakeProbe::new("/home/u")
+            .with_path(dir.path().to_str().unwrap())
+            .with_path(&host_game.to_string_lossy())
+            .with_path(&shortcut.to_string_lossy())
+            .with_file(&shortcut.to_string_lossy(), &bytes)
+            .with_file(
+                &dir.path().join("goggame-42.info").to_string_lossy(),
+                br#"{"playTasks":[{"category":"game","isPrimary":true,"type":"FileTask","path":"Launch Game.lnk"}]}"#,
+            );
+        let (exe, args, cwd) = play_task(&probe, dir.path().to_str().unwrap(), "42", false, Some("/pfx")).unwrap();
+        assert_eq!(exe, host_game.to_string_lossy());
+        assert_eq!(args, ["-fast"]);
+        assert_eq!(cwd, dir.path().to_string_lossy());
+    }
+
+    #[test]
+    fn a_missing_primary_executable_is_unavailable() {
+        let dir = tempfile::tempdir().unwrap();
+        let probe = crate::probe::FakeProbe::new("/home/u").with_path(dir.path().to_str().unwrap()).with_file(
+            &dir.path().join("goggame-42.info").to_string_lossy(),
+            br#"{"playTasks":[{"category":"game","isPrimary":true,"type":"FileTask","path":"missing.exe"}]}"#,
+        );
+        let err = play_task(&probe, dir.path().to_str().unwrap(), "42", false, Some("/pfx")).unwrap_err();
+        assert!(err.contains("missing.exe"), "{err}");
     }
 
     // Wine and its prefix are Linux's.
