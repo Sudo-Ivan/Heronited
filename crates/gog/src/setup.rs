@@ -11,7 +11,7 @@ use anyhow::{anyhow, bail, Result};
 use heronite_data::json_store;
 use heronite_data::DataPaths;
 use heronite_i18n::tr;
-use heronite_launch::plan::SetupStep;
+use heronite_launch::plan::{SetupOutput, SetupOutputRoot, SetupStep};
 use serde_json::Value;
 
 use crate::cmd::Gogdl;
@@ -313,12 +313,13 @@ impl Ctx<'_> {
                 .iter()
                 .map(|pid| {
                     let mut parts = vec![exe.display().to_string()];
-                    // gogdl writes the support files of every product below
-                    // `<support>/<app>/<product>`; the interpreter reads that
-                    // product's folder, not the app-level parent.
-                    let support = self.support_dir.join(pid);
-                    parts.extend(self.flags(pid, &name, &build_id, Some(&self.language), Some(&support)));
-                    self.step(parts)
+                    // gogdl writes every product below `<support>/<app>/<product>`.
+                    // The interpreter gets the app-level folder and finds the
+                    // product from `/ProductId`.
+                    parts.extend(self.flags(pid, &name, &build_id, Some(&self.language), Some(&self.support_dir)));
+                    let mut step = self.step(parts);
+                    step.outputs = self.script_outputs(pid);
+                    step
                 })
                 .collect();
         }
@@ -363,8 +364,70 @@ impl Ctx<'_> {
     }
 }
 
-/// The file `rel` (Windows or Unix separators, any letter case) below `base`.
-fn resolve(base: &Path, rel: &str) -> Option<PathBuf> {
+/// The user folder and relative path a `{userdocs}`-style path names.
+fn user_output_path(text: &str) -> Option<(SetupOutputRoot, String)> {
+    let lower = text.to_ascii_lowercase();
+    for (name, root) in [
+        ("{userdocs}", SetupOutputRoot::UserDocs),
+        ("{userappdata}", SetupOutputRoot::UserAppData),
+        ("{localappdata}", SetupOutputRoot::LocalAppData),
+    ] {
+        if let Some(rest) = lower.strip_prefix(name) {
+            let rest = rest.trim_start_matches(['/', '\\']);
+            return Some((root, text[text.len() - rest.len()..].to_string()));
+        }
+    }
+    None
+}
+
+fn join_output_path(base: &str, rel: &Path) -> String {
+    let rel = rel.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>().join("/");
+    if base.is_empty() {
+        rel
+    } else if rel.is_empty() {
+        base.to_string()
+    } else {
+        format!("{base}/{rel}")
+    }
+}
+
+fn collect_files(dir: &Path, base: &Path, out: &mut Vec<PathBuf>, cap: usize) {
+    if out.len() >= cap {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_files(&path, base, out, cap);
+        } else if path.is_file() {
+            out.push(path.strip_prefix(base).unwrap_or(&path).to_path_buf());
+        }
+        if out.len() >= cap {
+            return;
+        }
+    }
+}
+
+/// Whether a script action applies to the install language. Scripts use both
+/// language names and codes, often only the primary subtag (`en`).
+fn action_language_matches(language: &str, action: &Value) -> bool {
+    let Some(wanted) = action.get("languages").and_then(Value::as_array) else { return true };
+    if wanted.is_empty() {
+        return true;
+    }
+    let primary = language.split('-').next().unwrap_or(language);
+    wanted.iter().filter_map(Value::as_str).any(|w| {
+        w == "*"
+            || lang::matches(language, w)
+            || w.eq_ignore_ascii_case(primary)
+            || w.split('-').next().is_some_and(|p| p.eq_ignore_ascii_case(primary))
+    })
+}
+
+/// The file `rel` (Windows or Unix separators, any letter case) below `base`,
+/// whether a file or a folder.
+fn resolve_any(base: &Path, rel: &str) -> Option<PathBuf> {
     let mut current = base.to_path_buf();
     for part in rel.replace('\\', "/").split('/').filter(|p| !p.is_empty() && *p != ".") {
         if part == ".." {
@@ -378,7 +441,77 @@ fn resolve(base: &Path, rel: &str) -> Option<PathBuf> {
         let found = std::fs::read_dir(&current).ok()?.flatten().find(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case(part))?;
         current = found.path();
     }
-    current.is_file().then_some(current)
+    current.exists().then_some(current)
+}
+
+impl Ctx<'_> {
+    fn script_source(&self, product_id: &str, text: &str) -> Option<PathBuf> {
+        let lower = text.to_ascii_lowercase();
+        let (base, rest) = if let Some(rest) = lower.strip_prefix("{app}") {
+            (Path::new(self.install_path).to_path_buf(), rest)
+        } else if let Some(rest) = lower.strip_prefix("{supportdir}").or_else(|| lower.strip_prefix("{support}")) {
+            (self.support_dir.join(product_id), rest)
+        } else {
+            return None;
+        };
+        resolve_any(&base, rest.trim_start_matches(['/', '\\']))
+    }
+
+    /// The user files and folders a product's `goggame-<id>.script` should
+    /// create. Only filesystem effects are listed here: registry writes and
+    /// child programs have no cheap generic proof.
+    fn script_outputs(&self, product_id: &str) -> Vec<SetupOutput> {
+        let name = format!("goggame-{product_id}.script");
+        let Some(script) = resolve(Path::new(self.install_path), &name).or_else(|| resolve(&self.support_dir.join(product_id), &name))
+        else {
+            return Vec::new();
+        };
+        let Some(script) = std::fs::read_to_string(script).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok()) else {
+            return Vec::new();
+        };
+        let mut outputs = Vec::new();
+        for action in script.get("actions").and_then(Value::as_array).into_iter().flatten() {
+            if !action_language_matches(&self.language, action) {
+                continue;
+            }
+            let Some(install) = action.get("install") else { continue };
+            let Some(args) = install.get("arguments") else { continue };
+            match install.get("action").and_then(Value::as_str).map(str::to_ascii_lowercase).as_deref() {
+                Some("savepath") => {
+                    if let Some((root, path)) = args.get("savePath").and_then(Value::as_str).and_then(user_output_path) {
+                        outputs.push(SetupOutput { root, path, folder: true });
+                    }
+                }
+                Some("supportdata") => {
+                    let Some((root, target)) = args.get("target").and_then(Value::as_str).and_then(user_output_path) else { continue };
+                    let folder = args.get("type").and_then(Value::as_str).is_some_and(|t| t.eq_ignore_ascii_case("folder"));
+                    let Some(source_text) = args.get("source").and_then(Value::as_str) else {
+                        if folder {
+                            outputs.push(SetupOutput { root, path: target, folder: true });
+                        }
+                        continue;
+                    };
+                    let Some(source) = self.script_source(product_id, source_text) else { continue };
+                    if source.is_file() {
+                        outputs.push(SetupOutput { root, path: target, folder: false });
+                    } else if source.is_dir() {
+                        let mut files = Vec::new();
+                        collect_files(&source, &source, &mut files, 200);
+                        for file in files {
+                            outputs.push(SetupOutput { root, path: join_output_path(&target, &file), folder: false });
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        outputs
+    }
+}
+
+/// The file `rel` (Windows or Unix separators, any letter case) below `base`.
+fn resolve(base: &Path, rel: &str) -> Option<PathBuf> {
+    resolve_any(base, rel).filter(|p| p.is_file())
 }
 
 /// Splits a command line the way a shell would: spaces separate words,
@@ -490,7 +623,7 @@ mod tests {
             v.push(format!("/lang-code={c}"));
         }
         if support {
-            v.push(format!("/supportDir={}", win(&w.gogdl.support_dir("42").join(pid).to_string_lossy())));
+            v.push(format!("/supportDir={}", win(&w.gogdl.support_dir("42").to_string_lossy())));
         }
         v.extend(["/nodesktopshorctut".into(), "/nodesktopshortcut".into()]);
         v
@@ -513,6 +646,18 @@ mod tests {
             json!({"version": 2, "dependencies": ["MSVC2010", "PHYSXLEGACY"], "scriptInterpreter": true, "buildId": "900",
                    "HGLInstallLanguage": "de-DE", "HGLdlcs": [{"id": "77", "title": "DLC"}], "products": [{"productId": "42"}]}),
         );
+        let support = w.gogdl.support_dir("42").join("42");
+        touch(&support.join("userdocs/user.ltx"));
+        touch(&Path::new(&w.game).join("__AppData/plugins.txt"));
+        std::fs::write(
+            Path::new(&w.game).join("goggame-42.script"),
+            json!({"actions":[
+                {"languages":["*"],"install":{"action":"savePath","arguments":{"type":"folder","savePath":"{userdocs}/STALKER-COP"}}},
+                {"languages":["*"],"install":{"action":"supportData","arguments":{"type":"file","source":"{supportDir}/userdocs/user.ltx","target":"{userdocs}/STALKER-COP/user.ltx"}}},
+                {"languages":["*"],"install":{"action":"supportData","arguments":{"type":"folder","source":"{app}/__AppData","target":"{localappdata}/STALKER-COP"}}}
+            ]}).to_string(),
+        )
+        .unwrap();
         let steps = first_launch_steps(&w.paths, &w.gogdl, "42", &w.game).unwrap();
         let redist = w.paths.gog_redist_dir();
         let isi = under(&redist, "__redist/ISI/scriptinterpreter.exe").display().to_string();
@@ -536,6 +681,17 @@ mod tests {
         assert!(steps.iter().all(|s| s.cwd.as_deref() == Some(w.game.as_str())));
         // Windows asks for administrator rights when an installer needs them.
         assert!(steps.iter().all(|s| !s.elevate));
+        let outputs = &steps[2].outputs;
+        assert!(outputs.iter().any(|o| o.root == SetupOutputRoot::UserDocs && o.path == "STALKER-COP" && o.folder), "{outputs:?}");
+        assert!(
+            outputs.iter().any(|o| o.root == SetupOutputRoot::UserDocs && o.path == "STALKER-COP/user.ltx" && !o.folder),
+            "{outputs:?}"
+        );
+        assert!(
+            outputs.iter().any(|o| o.root == SetupOutputRoot::LocalAppData && o.path == "STALKER-COP/plugins.txt" && !o.folder),
+            "{outputs:?}"
+        );
+        assert!(steps[3].outputs.is_empty(), "the DLC has no script of its own");
         // Everything was in place, so gogdl was not asked for anything.
         assert!(calls_of(&w.tool).is_empty());
     }

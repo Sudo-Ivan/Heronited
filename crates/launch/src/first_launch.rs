@@ -28,7 +28,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use crate::env::join;
-use crate::plan::{FirstLaunch, PlanContext, PrepSpec, SetupStep};
+use crate::plan::{FirstLaunch, PlanContext, PrepSpec, SetupOutputRoot, SetupStep};
 use crate::prepare::{run_wait, Flow, Notice, Prep};
 use crate::settings::GameSettings;
 use crate::wine_tools::{wine_command_for, winetricks_install_command, winetricks_path};
@@ -108,6 +108,94 @@ pub fn record_game(prefix: &str, app_name: &str) -> std::io::Result<bool> {
     let text = serde_json::to_string(&games).unwrap_or_else(|_| "[]".into());
     heronite_data::temps::write_atomic(&file, text.as_bytes(), None)?;
     Ok(true)
+}
+
+/// The prefix folder that holds `drive_c` (Proton keeps it in `pfx`).
+fn windows_prefix_root(settings: &GameSettings) -> PathBuf {
+    let prefix = Path::new(&settings.wine_prefix);
+    if settings.wine_version.kind == "proton" {
+        prefix.join("pfx")
+    } else {
+        prefix.to_path_buf()
+    }
+}
+
+/// The user folder of a Wine prefix. Proton uses `steamuser`; plain Wine
+/// usually uses the host account name.
+fn windows_user_dir(settings: &GameSettings) -> Option<PathBuf> {
+    let users = windows_prefix_root(settings).join("drive_c").join("users");
+    for name in [std::env::var("USER").ok().unwrap_or_default(), "steamuser".into()] {
+        if !name.is_empty() {
+            let path = users.join(&name);
+            if path.is_dir() {
+                return Some(path);
+            }
+        }
+    }
+    std::fs::read_dir(users).ok()?.flatten().map(|e| e.path()).filter(|p| p.is_dir()).find(|p| {
+        !matches!(
+            p.file_name().and_then(|n| n.to_str()).map(str::to_ascii_lowercase).as_deref(),
+            Some("public" | "default" | "default user" | "all users")
+        )
+    })
+}
+
+fn output_parts(path: &str) -> Option<Vec<String>> {
+    let mut parts = Vec::new();
+    for part in path.replace('\\', "/").split('/').filter(|p| !p.is_empty() && *p != ".") {
+        parts.push(part.to_string());
+    }
+    Some(parts)
+}
+
+/// A path below `base`, matching existing path components without regard to
+/// case the way Windows does. `None` when any component is absent.
+fn existing_case_path(base: PathBuf, parts: &[String]) -> Option<PathBuf> {
+    let mut current = base;
+    for part in parts {
+        if part == ".." {
+            current = current.parent()?.to_path_buf();
+            continue;
+        }
+        let direct = current.join(part);
+        if direct.exists() || direct.is_symlink() {
+            current = direct;
+            continue;
+        }
+        current = std::fs::read_dir(&current).ok()?.flatten().find(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case(part))?.path();
+    }
+    Some(current)
+}
+
+/// The outputs of `step` that are absent from the prefix.
+fn missing_outputs(settings: &GameSettings, step: &SetupStep) -> Vec<PathBuf> {
+    if step.outputs.is_empty() {
+        return Vec::new();
+    }
+    let Some(user) = windows_user_dir(settings) else {
+        return step.outputs.iter().map(|o| PathBuf::from(&o.path)).collect();
+    };
+    let mut missing = Vec::new();
+    for output in &step.outputs {
+        let base = match output.root {
+            SetupOutputRoot::UserDocs => user.join("Documents"),
+            SetupOutputRoot::UserAppData => user.join("AppData").join("Roaming"),
+            SetupOutputRoot::LocalAppData => user.join("AppData").join("Local"),
+        };
+        let Some(parts) = output_parts(&output.path) else {
+            missing.push(base.join(&output.path));
+            continue;
+        };
+        let present = existing_case_path(base.clone(), &parts).is_some_and(|p| if output.folder { p.is_dir() } else { p.is_file() });
+        if !present {
+            let mut path = base;
+            for part in &parts {
+                path = if part == ".." { path.parent().map(Path::to_path_buf).unwrap_or(path) } else { path.join(part) };
+            }
+            missing.push(path);
+        }
+    }
+    missing
 }
 
 /// Takes `app_name` out of the `installed_games` file of `prefix` (a new
@@ -369,11 +457,21 @@ impl Prep<'_> {
             }
             log::info!("first-launch setup of {}: {:?}", fl.app_name, step.parts);
             let cwd = step.cwd.as_deref().unwrap_or(&fl.install_path);
-            let ran = self.wine_run_with_env(ctx, settings, step.parts, step.env, Some(cwd), true, INSTALLER_TIMEOUT, incomplete);
+            let ran =
+                self.wine_run_with_env(ctx, settings, step.parts.clone(), step.env.clone(), Some(cwd), true, INSTALLER_TIMEOUT, incomplete);
             // Drop marks a setup complete only after a successful installer. GOG and
             // Amazon keep Heroic's looser behavior because their installers often
             // return a nonzero code after doing their work.
             if !ran && fl.runner == "drop" {
+                incomplete.set(true);
+            }
+            let missing = missing_outputs(settings, &step);
+            if !missing.is_empty() {
+                log::warn!(
+                    "first-launch setup of {} did not create: {}",
+                    fl.app_name,
+                    missing.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ")
+                );
                 incomplete.set(true);
             }
         }
@@ -855,6 +953,28 @@ mod tests {
         let (flow, _) = fx.run_with(&spec, None, Some(&store), &probe(&fx));
         assert_eq!(flow, Flow::Go);
         assert_eq!(fx.spawned()[0].args, ["msiexec", "/i", "/r/physx.msi", "/qb"]);
+        assert!(is_recorded(&fx.prefix, "Calluna"));
+    }
+
+    #[test]
+    fn a_successful_setup_without_its_expected_files_runs_again() {
+        let fx = Fx::new();
+        let docs = Path::new(&fx.prefix).join("drive_c/users/steamuser/Documents");
+        std::fs::create_dir_all(&docs).unwrap();
+        let output =
+            crate::plan::SetupOutput { root: crate::plan::SetupOutputRoot::UserDocs, path: "Games/config.cfg".into(), folder: false };
+        let mut made = step(&["/setup.exe"]);
+        made.outputs = vec![output];
+        let store = FakeStore(Ok(vec![made]));
+        let spec = fx.spec(FirstLaunch { runner: "gog".into(), ..base() });
+        let (flow, _) = fx.run_with(&spec, None, Some(&store), &probe(&fx));
+        assert_eq!(flow, Flow::Go);
+        assert!(!is_recorded(&fx.prefix, "Calluna"));
+
+        std::fs::create_dir_all(docs.join("Games")).unwrap();
+        std::fs::write(docs.join("Games/config.cfg"), "done").unwrap();
+        let (flow, _) = fx.run_with(&spec, None, Some(&store), &probe(&fx));
+        assert_eq!(flow, Flow::Go);
         assert!(is_recorded(&fx.prefix, "Calluna"));
     }
 

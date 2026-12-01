@@ -247,6 +247,26 @@ impl CloudSaves {
     }
 }
 
+/// A user folder inside the Wine prefix a setup step writes to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SetupOutputRoot {
+    /// `Documents` of the prefix user.
+    UserDocs,
+    /// Roaming `AppData` of the prefix user.
+    UserAppData,
+    /// Local `AppData` of the prefix user.
+    LocalAppData,
+}
+
+/// A file or folder a setup step is expected to leave behind.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetupOutput {
+    pub root: SetupOutputRoot,
+    /// Path below the root. Both Windows and Unix separators are accepted.
+    pub path: String,
+    pub folder: bool,
+}
+
 /// A Windows program run during the first-launch setup: in the prefix
 /// through Wine, or as it is on Windows ([`crate::native_setup`]).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -261,6 +281,8 @@ pub struct SetupStep {
     /// go through it only when Windows refuses to start them without).
     /// Ignored under Wine.
     pub elevate: bool,
+    /// Filesystem effects used to tell a zero exit code from work actually done.
+    pub outputs: Vec<SetupOutput>,
 }
 
 impl PrepSpec {

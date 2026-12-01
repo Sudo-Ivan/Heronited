@@ -266,6 +266,7 @@ fn attach_drop_setup(plan: &mut LaunchPlan, game: &GameInfo, meta: Option<&Local
                 env: step.env.into_iter().filter_map(|v| v.split_once('=').map(|(k, v)| (k.to_string(), v.to_string()))).collect(),
                 cwd: None,
                 elevate: false,
+                outputs: Vec::new(),
             })
             .collect(),
         ..Default::default()
