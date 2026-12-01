@@ -113,7 +113,7 @@ fn list_origin(list: &str) -> Origin {
     if heronite_themes::lists::is_local(list) {
         Origin::Local(list.to_owned())
     } else if list == HERONITE_CONSOLE_THEMES_LIST {
-        Origin::Heronite
+        Origin::Heronited
     } else {
         Origin::List(list.to_owned())
     }
@@ -682,7 +682,7 @@ pub(super) fn render_online(d: &mut SettingsPage, window: &mut Window, cx: &mut 
     let list_name = match &origin {
         Origin::Local(_) if is_checkout(&list) => tr!("This copy of the repository").to_string(),
         Origin::Local(_) => tr!("A list on this computer").to_string(),
-        Origin::Heronite => tr!("The Heronite list").to_string(),
+        Origin::Heronited => tr!("The Heronited list").to_string(),
         _ => heronite_themes::lists::host_of(&list),
     };
     let intro = div()
@@ -919,7 +919,7 @@ mod tests {
 
     #[test]
     fn only_the_heronite_address_is_the_heronite_list() {
-        assert_eq!(list_origin(HERONITE_CONSOLE_THEMES_LIST), Origin::Heronite);
+        assert_eq!(list_origin(HERONITE_CONSOLE_THEMES_LIST), Origin::Heronited);
         assert!(matches!(list_origin("https://example.org/index.json"), Origin::List(_)));
         assert!(matches!(list_origin("/home/me/index.json"), Origin::Local(_)));
     }
