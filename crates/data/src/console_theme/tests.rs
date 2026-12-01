@@ -50,6 +50,7 @@ fn normalized_clamps_and_repairs() {
     for locked in MENU_LOCKED {
         assert!(t.menu.items.iter().any(|m| m.item == locked && m.on));
     }
+    assert!(t.menu.items.iter().any(|m| m.item == "minecraft"));
     let empty = ConsoleTheme { tabs: vec![], ..ConsoleTheme::default() }.normalized();
     assert_eq!(empty.tabs.len(), 2);
 }

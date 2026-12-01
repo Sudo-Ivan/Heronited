@@ -5,6 +5,7 @@
 pub mod account;
 pub mod collection;
 pub mod content;
+pub mod cover;
 pub mod curseforge;
 pub mod discover;
 pub mod fetch;

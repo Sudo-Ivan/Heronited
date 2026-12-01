@@ -87,6 +87,8 @@ pub struct Project {
     pub loaders: Vec<String>,
     #[serde(default)]
     pub versions: Vec<String>,
+    #[serde(default)]
+    pub icon_url: Option<String>,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, Value>,
 }

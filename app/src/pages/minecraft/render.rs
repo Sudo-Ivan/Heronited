@@ -3,13 +3,14 @@
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use heronite_i18n::{tr, trn};
+use heronite_images::ImageRef;
 use heronite_minecraft::collection::app_name;
 use heronite_minecraft::{Instance, PrepareStage};
 
 use super::logic::{filter_instances, group_instances, version_line, InstanceSort};
-use super::{MinecraftPage, PromptKind};
+use super::{DefaultsState, MinecraftPage, PromptKind};
 use crate::icons::Icon;
-use crate::pages::stores;
+use crate::pages::side_nav::{self, Dot};
 use crate::pages::Page;
 use crate::services::minecraft::{JobStatus, MinecraftJob};
 use crate::services::widgets::{busy_bar, progress_bar};
@@ -38,14 +39,6 @@ fn last_played(instance: &Instance) -> String {
     let Some(at) = instance.last_played_at else { return tr!("Never played").to_string() };
     let time = chrono::DateTime::from_timestamp(at as i64, 0).map(|t| t.with_timezone(&chrono::Local).format("%Y-%m-%d").to_string());
     tr!("Last played {date}", date = time.unwrap_or_default()).to_string()
-}
-
-fn instance_icon(instance: &Instance) -> AnyElement {
-    if instance.icon.trim().is_empty() {
-        icon(Icon::SportsEsports, px(25.), theme::accent()).into_any_element()
-    } else {
-        div().text_size(px(20.)).child(instance.icon.clone()).into_any_element()
-    }
 }
 
 impl MinecraftPage {
@@ -194,7 +187,29 @@ impl MinecraftPage {
         Some(panel().child(col).into_any_element())
     }
 
-    fn render_card(&self, instance: &Instance, cx: &mut Context<Self>) -> AnyElement {
+    fn instance_picture(&mut self, instance: &Instance, cx: &mut Context<Self>) -> AnyElement {
+        if !instance.icon.trim().is_empty() {
+            return div().text_size(px(20.)).child(instance.icon.clone()).into_any_element();
+        }
+        let root = self.service.read(cx).root().clone();
+        let image = heronite_minecraft::cover::source(&root, instance).and_then(|source| {
+            let reference =
+                if source.starts_with("http") { ImageRef::Url(source.clone()) } else { ImageRef::File(std::path::PathBuf::from(&source)) };
+            self.images.update(cx, |images, _| images.get(&format!("mc-cover:{}:{source}", instance.id), vec![reference], 48., 48.))
+        });
+        match image {
+            Some(image) => img(image).size_full().object_fit(ObjectFit::Cover).into_any_element(),
+            None => div()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(icon(Icon::SportsEsports, px(25.), theme::accent()))
+                .into_any_element(),
+        }
+    }
+
+    fn render_card(&mut self, instance: &Instance, cx: &mut Context<Self>) -> AnyElement {
         let id = instance.id.clone();
         let id2 = instance.id.clone();
         let app = app_name(&instance.id);
@@ -237,11 +252,12 @@ impl MinecraftPage {
                             .flex_none()
                             .size(px(48.))
                             .rounded(px(14.))
+                            .overflow_hidden()
                             .bg(theme::accent_tint())
                             .flex()
                             .items_center()
                             .justify_center()
-                            .child(instance_icon(instance)),
+                            .child(self.instance_picture(instance, cx)),
                     )
                     .child(
                         div()
@@ -314,7 +330,7 @@ impl MinecraftPage {
             .into_any_element()
     }
 
-    fn render_groups(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn render_groups(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let service = self.service.read(cx);
         let instances = filter_instances(service.instances(), &self.search.read(cx).value());
         if instances.is_empty() {
@@ -860,13 +876,58 @@ impl MinecraftPage {
                     .h(u(76.))
                     .px(u(46.))
                     .gap(u(36.))
-                    .child(kit::wordmark(&stores::title().to_uppercase()))
-                    .child(stores::console_tabs(Page::Minecraft))
+                    .child(kit::wordmark("MINECRAFT"))
                     .child(div().flex_1())
                     .child(kit::clock()),
             )
             .child(div().flex().flex_col().flex_1().min_h_0().px(u(46.)).pb(u(16.)).child(list))
             .into_any_element()
+    }
+
+    fn render_nav(&mut self, cx: &mut Context<Self>) -> Div {
+        let count = self.service.read(cx).instances().len();
+        let instances_line = if count == 0 { tr!("No instances yet").to_string() } else { trn!(count, "{n} instance", "{n} instances") };
+        let heading = side_nav::heading(crate::pages::Page::Minecraft.icon(), crate::pages::Page::Minecraft.title(), None);
+        let instances = side_nav::item(
+            "minecraft-nav-instances",
+            crate::pages::Page::Minecraft.icon(),
+            tr!("Instances"),
+            instances_line,
+            Dot::On,
+            true,
+        )
+        .into_any_element();
+        let accounts = side_nav::item(
+            "minecraft-nav-accounts",
+            Icon::AccountCircle,
+            tr!("Accounts"),
+            tr!("Microsoft, offline and custom auth"),
+            Dot::Off,
+            false,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.accounts_open = true;
+            cx.notify();
+        }))
+        .into_any_element();
+        let defaults = side_nav::item(
+            "minecraft-nav-defaults",
+            Icon::Settings,
+            tr!("Minecraft defaults"),
+            tr!("Java, memory and arguments"),
+            Dot::Off,
+            false,
+        )
+        .on_click(cx.listener(|this, _, window, cx| {
+            let prefs = this.service.read(cx).prefs().clone();
+            this.defaults = Some(DefaultsState::new(&prefs, window, cx));
+            cx.notify();
+        }))
+        .into_any_element();
+        let create = side_nav::add_item("minecraft-nav-create", tr!("Create instance"), tr!("Vanilla, loader or modpack"))
+            .on_click(cx.listener(|this, _, window, cx| this.open_create(window, cx)))
+            .into_any_element();
+        side_nav::nav("minecraft-nav", heading, [instances, accounts, defaults, create], None, cx)
     }
 
     pub(super) fn render_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -906,13 +967,14 @@ impl MinecraftPage {
         }
         column = column.child(self.render_groups(cx));
         let body = div().flex().flex_col().gap(px(18.)).child(column);
-        let mut root = div().size_full().relative().child(stores::sheet(
-            "minecraft-page",
-            Page::Minecraft,
+        let nav = self.render_nav(cx);
+        let header = side_nav::header(
+            Page::Minecraft.title(),
+            [],
             tr!("Minecraft Java Edition instances, accounts, Java runtimes and downloads."),
-            cx,
-            body,
-        ));
+            None,
+        );
+        let mut root = div().size_full().relative().child(side_nav::sheet("minecraft-page", nav, header, cx, body));
         if let Some(menu) = self.render_menu(cx) {
             root = root.child(menu);
         }

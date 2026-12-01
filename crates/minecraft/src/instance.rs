@@ -46,6 +46,9 @@ pub struct Instance {
     pub group: String,
     #[serde(default)]
     pub icon: String,
+    /// Cover image address: a remote URL or a path on disk.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
     #[serde(default, rename = "mc_version")]
     pub mc_version: String,
     #[serde(default)]
@@ -94,6 +97,7 @@ impl Instance {
             name,
             group: String::new(),
             icon: String::new(),
+            cover: None,
             mc_version: mc_version.into(),
             loader: Loader::None,
             loader_version: None,

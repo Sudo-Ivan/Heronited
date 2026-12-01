@@ -49,6 +49,11 @@ fn entry(root: &Root, instance: &Instance) -> GameInfo {
         },
         ..Default::default()
     };
+    if let Some(cover) = crate::cover::source(root, instance) {
+        info.art_cover = Some(cover.clone());
+        info.art_square = Some(cover.clone());
+        info.art_background = Some(cover);
+    }
     info.rest.insert("canRunOffline".into(), serde_json::Value::Bool(true));
     info
 }
@@ -81,6 +86,9 @@ fn refresh_entry(info: &mut GameInfo, root: &Root, instance: &Instance) -> bool 
         (&mut info.install.platform, fresh.install.platform),
         (&mut info.install.install_path, fresh.install.install_path),
         (&mut info.install.executable, fresh.install.executable),
+        (&mut info.art_cover, fresh.art_cover),
+        (&mut info.art_square, fresh.art_square),
+        (&mut info.art_background, fresh.art_background),
     ] {
         if *now != new {
             *now = new;
@@ -112,6 +120,7 @@ fn refresh_meta(meta: &mut LocalGameMeta, instance: &Instance) -> bool {
 /// took out (`MinecraftPrefs::removed`) stay out. Writes nothing when nothing
 /// changed.
 pub fn sync(paths: &DataPaths, root: &Root, instances: &[Instance]) -> Result<Report> {
+    let _ = crate::cover::ensure_default(root);
     let prefs = MinecraftPrefs::load(paths);
     let mut wanted: Vec<&Instance> = Vec::new();
     let mut seen = BTreeSet::new();
@@ -236,6 +245,10 @@ mod tests {
         assert_eq!(game.launch_kind.as_deref(), Some(LAUNCH_KIND));
         assert_eq!(game.game.install.platform.as_deref(), Some(platform()));
         assert_eq!(game.game.install.install_path.as_deref(), Some(one.game_dir(&root).to_str().unwrap()));
+        let cover = game.game.art_cover.as_deref().unwrap();
+        assert!(cover.ends_with("default-cover.png"), "{cover}");
+        assert!(std::path::Path::new(cover).is_file());
+        assert_eq!(game.game.art_square.as_deref(), Some(cover));
         let meta = game.meta.as_ref().unwrap();
         assert_eq!((meta.source.as_str(), meta.runner.as_str()), (SOURCE, "sideload"));
         assert_eq!(meta.store_game_id.as_deref(), Some("survival"));
@@ -256,6 +269,26 @@ mod tests {
         assert_eq!(sync(&paths, &root, std::slice::from_ref(&renamed)).unwrap(), Report { added: 0, updated: 0, removed: 1 });
         assert!(Library::load(&paths).unwrap().get("sideload_minecraft_creative").is_none());
         assert_eq!(count(&paths), 1);
+    }
+
+    #[test]
+    fn modpack_cover_is_used_and_cover_changes_refresh_the_entry() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = DataPaths::at(dir.path());
+        let root = Root::at(dir.path().join("mc"));
+        let mut instance = make(&root, "Pack", "1.21.4");
+        instance.cover = Some("https://cdn.example/pack.png".into());
+        crate::instance::save(&root, &instance).unwrap();
+        assert_eq!(sync(&paths, &root, std::slice::from_ref(&instance)).unwrap(), Report { added: 1, updated: 0, removed: 0 });
+        let lib = Library::load(&paths).unwrap();
+        let game = lib.get("sideload_minecraft_pack").unwrap();
+        assert_eq!(game.game.art_cover.as_deref(), Some("https://cdn.example/pack.png"));
+
+        instance.cover = Some("https://cdn.example/new-pack.png".into());
+        crate::instance::save(&root, &instance).unwrap();
+        assert_eq!(sync(&paths, &root, std::slice::from_ref(&instance)).unwrap(), Report { added: 0, updated: 1, removed: 0 });
+        let lib = Library::load(&paths).unwrap();
+        assert_eq!(lib.get("sideload_minecraft_pack").unwrap().game.art_cover.as_deref(), Some("https://cdn.example/new-pack.png"));
     }
 
     #[test]

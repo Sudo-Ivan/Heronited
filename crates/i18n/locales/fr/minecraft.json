@@ -100,7 +100,6 @@
   "Filter installed content": "Filtrer le contenu installé",
   "Filtered for Minecraft {version} and {loader}. Required dependencies install with the mod.": "Filtré pour Minecraft {version} et {loader}. Les dépendances requises sont installées avec le mod.",
   "GUI scale": "GUI scale",
-  "Game libraries": "Bibliothèques de jeux",
   "Group (optional)": "Groupe (facultatif)",
   "Heronited looks for Prism Launcher, FreesmLauncher, MultiMC and PolyMC instances. Import copies the game files into Heronited.": "Heronited looks for Prism Launcher, FreesmLauncher, MultiMC and PolyMC instances. Import copies the game files into Heronited.",
   "Icon": "Icône",
@@ -308,5 +307,9 @@
   "Launcher log": "Journal du launcher",
   "Never played": "Jamais joué",
   "Join": "Rejoindre",
-  "Restore Minecraft world": "Restaurer le monde Minecraft"
+  "Restore Minecraft world": "Restaurer le monde Minecraft",
+  "Instances": "Instances",
+  "Microsoft, offline and custom auth": "Microsoft, hors ligne et authentification personnalisée",
+  "Java, memory and arguments": "Java, mémoire et arguments",
+  "Vanilla, loader or modpack": "Vanilla, loader ou modpack"
 }

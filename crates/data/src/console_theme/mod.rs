@@ -567,9 +567,9 @@ impl ControllerPrefs {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct MenuItemSpec {
-    /// `collection`, `downloads`, `wine-manager`, `stores`, `emulators`,
-    /// `statistics`, `separator`, `add-game`, `customize`, `settings`,
-    /// `desktop`, `power`.
+    /// `collection`, `downloads`, `wine-manager`, `stores`, `minecraft`,
+    /// `emulators`, `statistics`, `separator`, `add-game`, `customize`,
+    /// `settings`, `desktop`, `power`.
     pub item: String,
     pub on: bool,
 }
@@ -811,6 +811,10 @@ impl ConsoleTheme {
             self.interface.accent = "white".into();
         }
         self.menu.items.retain(|m| !m.item.trim().is_empty());
+        if !self.menu.items.iter().any(|m| m.item == "minecraft") {
+            let at = self.menu.items.iter().position(|m| m.item == "stores").map(|i| i + 1).unwrap_or(self.menu.items.len());
+            self.menu.items.insert(at, MenuItemSpec::new("minecraft"));
+        }
         for locked in MENU_LOCKED {
             match self.menu.items.iter_mut().find(|m| m.item == locked) {
                 Some(m) => m.on = true,

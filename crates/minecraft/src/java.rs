@@ -120,9 +120,16 @@ pub fn required_major(version: &VersionJson) -> u32 {
     if version.java_version.major_version > 0 {
         return version.java_version.major_version;
     }
+    let number = |part: Option<&str>| {
+        part.map(|p| p.chars().take_while(char::is_ascii_digit).collect::<String>().parse::<u32>().unwrap_or(0)).unwrap_or(0)
+    };
     let mut parts = version.id.split('.');
-    let minor = parts.nth(1).and_then(|p| p.parse::<u32>().ok()).unwrap_or(0);
-    let patch = parts.next().and_then(|p| p.parse::<u32>().ok()).unwrap_or(0);
+    let first = number(parts.next());
+    let minor = number(parts.next());
+    let patch = number(parts.next());
+    if first != 1 {
+        return if first >= 20 { 21 } else { 8 };
+    }
     if minor < 17 {
         8
     } else if minor < 20 || (minor == 20 && patch < 5) {
@@ -130,6 +137,12 @@ pub fn required_major(version: &VersionJson) -> u32 {
     } else {
         21
     }
+}
+
+/// The runtime to use for `required`: only the exact major. Newer Java is not
+/// treated as compatible because old Minecraft versions often are not.
+pub(crate) fn choose_install(installs: &[JavaInstall], required: u32) -> Option<&JavaInstall> {
+    installs.iter().find(|j| j.major == required)
 }
 
 /// Picks the user's override, else an existing compatible Java, else installs Temurin.
@@ -146,8 +159,8 @@ pub fn resolve(
         return Ok(JavaChoice { binary: java.binary, major: java.major, source: JavaSource::Override });
     }
     let required = required_major(version);
-    if let Some(java) = detect(root).into_iter().filter(|j| j.major >= required).max_by_key(|j| j.major) {
-        return Ok(JavaChoice { binary: java.binary, major: java.major, source: JavaSource::Detected });
+    if let Some(java) = choose_install(&detect(root), required) {
+        return Ok(JavaChoice { binary: java.binary.clone(), major: java.major, source: JavaSource::Detected });
     }
     let java = install_temurin(root, required, cancel, progress)?;
     Ok(JavaChoice { binary: java.binary, major: java.major, source: JavaSource::Installed })
@@ -292,5 +305,24 @@ mod tests {
         assert_eq!(required_major(&v), 8);
         v.java_version.major_version = 25;
         assert_eq!(required_major(&v), 25);
+    }
+
+    #[test]
+    fn required_major_handles_versions_without_the_leading_one() {
+        let mut v = VersionJson { id: "26.3".into(), ..Default::default() };
+        assert_eq!(required_major(&v), 21);
+        v.id = "26.3-fabric".into();
+        assert_eq!(required_major(&v), 21);
+        v.id = "1.20.5-pre1".into();
+        assert_eq!(required_major(&v), 21);
+    }
+
+    #[test]
+    fn only_the_exact_java_major_is_chosen() {
+        let make = |major| JavaInstall { binary: PathBuf::from(format!("/java{major}")), major };
+        let installs = vec![make(8), make(17), make(21), make(25)];
+        assert_eq!(choose_install(&installs, 8).unwrap().major, 8);
+        assert_eq!(choose_install(&installs, 17).unwrap().major, 17);
+        assert_eq!(choose_install(&installs, 20), None);
     }
 }

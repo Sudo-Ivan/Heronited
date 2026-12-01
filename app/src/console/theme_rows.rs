@@ -524,6 +524,7 @@ pub fn menu_item_name(item: &str) -> &'static str {
         "downloads" => tr!("Downloads"),
         "wine-manager" => tr!("Wine Manager"),
         "stores" => tr!("Stores"),
+        "minecraft" => "Minecraft",
         "emulators" => tr!("Emulators"),
         "statistics" => tr!("Statistics"),
         "add-game" => tr!("Add game"),

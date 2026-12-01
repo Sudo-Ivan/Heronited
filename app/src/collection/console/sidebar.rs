@@ -76,6 +76,7 @@ impl Item {
             "downloads" => Item::Go(Page::Downloads),
             "wine-manager" => Item::Go(Page::WineManager),
             "stores" => Item::Stores,
+            "minecraft" => Item::Go(Page::Minecraft),
             "emulators" => Item::Go(Page::Emulators),
             "statistics" => Item::Go(Page::Statistics),
             "separator" => Item::Separator,

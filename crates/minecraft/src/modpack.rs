@@ -50,6 +50,8 @@ pub struct ImportPlan {
     pub mc_version: String,
     pub loader: Loader,
     pub loader_version: Option<String>,
+    /// Provider artwork for the pack, when the source exposes it.
+    pub cover_url: Option<String>,
     pub source: Source,
     pub files_to_download: Vec<PackDownload>,
     pub blocked: Vec<BlockedDownload>,
@@ -64,6 +66,7 @@ impl ImportPlan {
         instance.id = id;
         instance.loader = self.loader;
         instance.loader_version = self.loader_version.clone();
+        instance.cover = self.cover_url.clone();
         instance.source = self.source.clone();
         if let Some(memory) = self.memory_mb {
             instance.max_memory_mb = memory;
@@ -190,6 +193,7 @@ pub fn plan_mrpack(path: &Path) -> Result<ImportPlan, String> {
         mc_version,
         loader,
         loader_version,
+        cover_url: None,
         source: Source::Imported,
         files_to_download: files,
         blocked: Vec::new(),
@@ -284,6 +288,7 @@ pub fn plan_curseforge_zip(path: &Path) -> Result<ImportPlan, String> {
         mc_version: manifest.minecraft.version,
         loader,
         loader_version: (!loader_version.is_empty()).then_some(loader_version),
+        cover_url: None,
         source: Source::Imported,
         files_to_download: Vec::new(),
         blocked,
@@ -392,6 +397,7 @@ pub fn plan_prism_zip(path: &Path) -> Result<ImportPlan, String> {
         mc_version,
         loader,
         loader_version,
+        cover_url: None,
         source: Source::Imported,
         files_to_download: Vec::new(),
         blocked: Vec::new(),
@@ -672,6 +678,7 @@ pub fn plan_technic(slug: &str) -> Result<ImportPlan, String> {
         mc_version: pack.minecraft.clone(),
         loader: Loader::None,
         loader_version: None,
+        cover_url: pack.icon.as_ref().or(pack.logo.as_ref()).map(|asset| asset.url.clone()).filter(|url| url.starts_with("http")),
         source: Source::Technic { slug: slug.into() },
         files_to_download: Vec::new(),
         blocked: Vec::new(),
@@ -713,6 +720,7 @@ pub fn plan_modrinth(
         progress,
     )?;
     let mut plan = plan_mrpack(&archive)?;
+    plan.cover_url = crate::modrinth::project(project_id).ok().and_then(|project| project.icon_url);
     plan.source = Source::Modrinth { project_id: version.project_id.clone(), version_id: Some(version.id.clone()) };
     if plan.name.is_empty() {
         plan.name = version.name.clone();
@@ -803,6 +811,15 @@ pub fn resolve_curseforge_plan(mut plan: ImportPlan, api_key: &str) -> Result<Im
     Ok(plan)
 }
 
+fn curseforge_cover_url(project: &crate::curseforge::Mod) -> Option<String> {
+    let logo = project.extra.get("logo")?;
+    logo.get("thumbnailUrl")
+        .or_else(|| logo.get("url"))
+        .and_then(serde_json::Value::as_str)
+        .filter(|url| url.starts_with("http"))
+        .map(str::to_string)
+}
+
 /// Resolves and downloads a CurseForge modpack file, then resolves its
 /// manifest entries. The project file itself must allow third-party downloads.
 pub fn plan_curseforge_project(
@@ -829,7 +846,9 @@ pub fn plan_curseforge_project(
             .next()
             .ok_or("the CurseForge modpack has no compatible file")?
     };
-    let page = crate::curseforge::get_mod(api_key, project_id).map(|m| m.data.website_url).unwrap_or_default();
+    let project = crate::curseforge::get_mod(api_key, project_id).map(|m| m.data).ok();
+    let page = project.as_ref().map(|m| m.website_url.clone()).unwrap_or_default();
+    let cover_url = project.as_ref().and_then(curseforge_cover_url);
     let url = match crate::curseforge::distribution(&file, &page) {
         crate::curseforge::Distribution::Allowed(url) => url,
         crate::curseforge::Distribution::Blocked { page_url } => {
@@ -846,6 +865,7 @@ pub fn plan_curseforge_project(
     )?;
     let plan = plan_curseforge_zip(&archive)?;
     let mut plan = resolve_curseforge_plan(plan, api_key)?;
+    plan.cover_url = cover_url;
     plan.source = Source::CurseForge { project_id, file_id: Some(file.id) };
     Ok(plan)
 }
@@ -1013,6 +1033,7 @@ pub fn update_instance(
             updated.mc_version = plan.mc_version.clone();
             updated.loader = plan.loader;
             updated.loader_version = plan.loader_version.clone();
+            updated.cover = plan.cover_url.clone().or(updated.cover);
             updated.source = plan.source;
             crate::instance::save(root, &updated)?;
             Ok(true)
@@ -1027,6 +1048,7 @@ pub fn update_instance(
             updated.mc_version = plan.mc_version.clone();
             updated.loader = plan.loader;
             updated.loader_version = plan.loader_version.clone();
+            updated.cover = plan.cover_url.clone().or(updated.cover);
             updated.source = plan.source;
             crate::instance::save(root, &updated)?;
             Ok(true)
@@ -1329,6 +1351,7 @@ mod tests {
             mc_version: "1.21.4".into(),
             loader: Loader::Fabric,
             loader_version: Some("0.16.9".into()),
+            cover_url: None,
             source: Source::Modrinth { project_id: "pack".into(), version_id: Some("new".into()) },
             files_to_download: Vec::new(),
             blocked: Vec::new(),
@@ -1351,6 +1374,7 @@ mod tests {
             mc_version: "1.21.4".into(),
             loader: Loader::Fabric,
             loader_version: Some("0.16.9".into()),
+            cover_url: None,
             source: Source::Modrinth { project_id: "pack".into(), version_id: Some("v1".into()) },
             files_to_download: Vec::new(),
             blocked: Vec::new(),

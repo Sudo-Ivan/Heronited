@@ -120,7 +120,7 @@ fn key_of(pad: Pad) -> Option<&'static str> {
 /// The pages LB and RB step through: the ☰ menu's, in its order (the stores
 /// are one stop), then Settings.
 fn nav_pages(stores: Page) -> Vec<Page> {
-    [Page::Collection, Page::Downloads, Page::Statistics, stores, Page::Emulators, Page::WineManager, Page::Settings]
+    [Page::Collection, Page::Downloads, Page::Statistics, stores, Page::Minecraft, Page::Emulators, Page::WineManager, Page::Settings]
         .into_iter()
         .filter(|p| p.available())
         .collect()

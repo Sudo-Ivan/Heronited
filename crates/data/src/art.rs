@@ -156,11 +156,11 @@ pub fn card_cover(ctx: &ArtContext<'_>, game: &CollectionGame) -> Vec<ImageRef> 
     // The Steam store header (a hashed URL from the store's API) when the
     // CDN has no art for newer apps.
     let store_header = game.metadata.as_deref().and_then(|m| m.extra.get("headerUrl")).and_then(|v| v.as_str());
-    let candidates =
-        [game.art.as_deref().and_then(|a| a.cover_url.as_deref()), game.metadata.as_deref().and_then(|m| m.cover_url.as_deref())]
-            .into_iter()
-            .chain(defaults.into_iter().filter(|v| v.is_some_and(|v| !v.is_empty() && !is_managed_art(v))))
-            .chain([store_header]);
+    let metadata_cover = (!game.is_minecraft()).then(|| game.metadata.as_deref().and_then(|m| m.cover_url.as_deref())).flatten();
+    let candidates = [game.art.as_deref().and_then(|a| a.cover_url.as_deref()), metadata_cover]
+        .into_iter()
+        .chain(defaults.into_iter().filter(|v| v.is_some_and(|v| !v.is_empty() && !is_managed_art(v))))
+        .chain([store_header]);
 
     let mut chain = Vec::new();
     for value in candidates.flatten().filter(|v| !v.is_empty()) {
@@ -203,7 +203,8 @@ pub fn stage_art(ctx: &ArtContext<'_>, game: &CollectionGame) -> Vec<ImageRef> {
     let info = &game.game;
     let mut chain = Vec::new();
 
-    let managed = [game.art.as_deref().and_then(|a| a.hero_url.as_deref()), game.metadata.as_deref().and_then(|m| m.hero_url.as_deref())];
+    let metadata_hero = (!game.is_minecraft()).then(|| game.metadata.as_deref().and_then(|m| m.hero_url.as_deref())).flatten();
+    let managed = [game.art.as_deref().and_then(|a| a.hero_url.as_deref()), metadata_hero];
     for value in managed.into_iter().flatten().filter(|v| !v.is_empty()) {
         if let Some(item) = ctx.resolve(value) {
             push_unique(&mut chain, item);
@@ -264,11 +265,11 @@ pub fn family_art(ctx: &ArtContext<'_>, game: &CollectionGame, family: CoverFami
         CoverFamily::Tall => return Vec::new(),
         CoverFamily::Square => (
             game.art.as_deref().and_then(|a| a.cover_square_url.as_deref()),
-            game.metadata.as_deref().and_then(|m| m.cover_square_url.as_deref()),
+            (!game.is_minecraft()).then(|| game.metadata.as_deref().and_then(|m| m.cover_square_url.as_deref())).flatten(),
         ),
         CoverFamily::Wide => (
             game.art.as_deref().and_then(|a| a.cover_wide_url.as_deref()),
-            game.metadata.as_deref().and_then(|m| m.cover_wide_url.as_deref()),
+            (!game.is_minecraft()).then(|| game.metadata.as_deref().and_then(|m| m.cover_wide_url.as_deref())).flatten(),
         ),
     };
     let mut chain = Vec::new();
@@ -386,6 +387,22 @@ mod tests {
         assert_eq!(card_cover(&ctx, &g), vec![ImageRef::Url("https://cdn/c.jpg".into()), ImageRef::Fallback]);
         let bare = game_with("y", "sideload", |_, _, _, _, _| {});
         assert_eq!(card_cover(&ctx, &bare), vec![ImageRef::Fallback]);
+    }
+
+    #[test]
+    fn minecraft_instance_art_wins_over_an_unrelated_metadata_match() {
+        let (_d, paths) = setup();
+        fs::write(paths.metadata_art_dir().join("wrong.jpg"), b"x").unwrap();
+        let ctx = ArtContext::new(&paths, None);
+        let g = game_with("minecraft_fabric", "sideload", |info, _, metadata, meta, _| {
+            info.art_cover = Some("https://cdn.example/pack.png".into());
+            info.art_background = Some("https://cdn.example/pack.png".into());
+            metadata.cover_url = Some("https://cdn.example/wrong-cover.jpg".into());
+            metadata.hero_url = Some("localart://metadata-art/wrong.jpg".into());
+            meta.launch_kind = crate::minecraft::LAUNCH_KIND.into();
+        });
+        assert_eq!(card_cover(&ctx, &g), vec![ImageRef::Url("https://cdn.example/pack.png".into()), ImageRef::Fallback]);
+        assert_eq!(stage_art(&ctx, &g), vec![ImageRef::Url("https://cdn.example/pack.png".into())]);
     }
 
     #[test]

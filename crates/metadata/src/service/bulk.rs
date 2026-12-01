@@ -302,6 +302,10 @@ impl MetadataService {
             if meta.extra.get(STATUS_ONLY_KEY) == Some(&serde_json::Value::Bool(true)) {
                 continue;
             }
+            // A Minecraft instance is not a separate game in the metadata sources.
+            if meta.launch_kind == heronite_data::minecraft::LAUNCH_KIND {
+                continue;
+            }
             let key = metadata_key(&meta.runner, &meta.app_name);
             if queued.contains_key(&key) {
                 continue;

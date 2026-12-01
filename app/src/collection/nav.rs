@@ -354,11 +354,21 @@ impl CollectionView {
                     | Page::Abandonware
                     | Page::Steam
                     | Page::Xbox
-                    | Page::Minecraft
                     | Page::BattleNet
                     | Page::Ea
                     | Page::Ubisoft
                     | Page::Rockstar => Trailing::Meta(stores_meta.clone(), false),
+                    Page::Minecraft => {
+                        let text = crate::services::minecraft_started(cx).map_or_else(pending, |service| {
+                            let n = service.read(cx).instances().len();
+                            if n == 0 {
+                                tr!("No instances yet").to_string()
+                            } else {
+                                trn!(n, "{n} instance", "{n} instances")
+                            }
+                        });
+                        Trailing::Meta(text, false)
+                    }
                     Page::WineManager => Trailing::Meta(meta.wine.clone().unwrap_or_else(pending), false),
                     Page::Emulators => Trailing::Meta(emulators.clone(), false),
                     Page::Settings => match &update {
@@ -371,10 +381,12 @@ impl CollectionView {
                 // runs them. The stores are one "Stores" row (their pages
                 // list each other).
                 let stores = this.pages.stores_page();
-                for (i, group) in
-                    [&[Page::Collection, Page::Downloads, Page::Statistics][..], &[stores, Page::Emulators, Page::WineManager][..]]
-                        .into_iter()
-                        .enumerate()
+                for (i, group) in [
+                    &[Page::Collection, Page::Downloads, Page::Statistics][..],
+                    &[stores, Page::Minecraft, Page::Emulators, Page::WineManager][..],
+                ]
+                .into_iter()
+                .enumerate()
                 {
                     if i > 0 {
                         p = p.child(menu_separator());

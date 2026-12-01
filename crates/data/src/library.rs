@@ -192,6 +192,9 @@ impl CollectionGame {
             statuses,
             age_order,
         } = input;
+        // Instances are not games in the metadata sources. A name like
+        // "Fabric 26.3" otherwise matches the unrelated game Fabric.
+        let metadata = metadata.filter(|_| !meta.as_deref().is_some_and(|m| m.launch_kind == crate::minecraft::LAUNCH_KIND));
         let title = display_title(&game, overrides.as_ref(), metadata.as_deref());
         let status_raw = meta.as_deref().and_then(|m| m.completion_status_id.clone()).filter(|s| !s.is_empty());
         let via_steam = !game.is_installed && steam.as_ref().is_some_and(|s| s.installed);
@@ -1130,6 +1133,32 @@ mod tests {
         assert!(!lib.changed_on_disk());
         w(paths.store_config(), r#"{"games":{"hidden":[]}}"#);
         assert!(lib.changed_on_disk());
+    }
+
+    #[test]
+    fn a_minecraft_instance_keeps_its_name_when_metadata_matched_another_game() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = DataPaths::at(dir.path());
+        let w = |p: PathBuf, s: &str| {
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, s).unwrap();
+        };
+        w(
+            paths.sideload_library(),
+            r#"{"games":[{"runner":"sideload","app_name":"minecraft_fabric","title":"Fabric 26.3","is_installed":true,"install":{}}]}"#,
+        );
+        w(
+            paths.local_meta(),
+            r#"{"games":{"minecraft_fabric":{"appName":"minecraft_fabric","runner":"sideload","source":"minecraft","launchKind":"minecraft","storeGameId":"fabric"}}}"#,
+        );
+        w(
+            paths.metadata(),
+            r#"{"games":{"sideload:minecraft_fabric":{"appName":"minecraft_fabric","runner":"sideload","title":"Fabric"}}}"#,
+        );
+        let lib = Library::load(&paths).unwrap();
+        let game = lib.get("sideload_minecraft_fabric").unwrap();
+        assert_eq!(game.title, "Fabric 26.3");
+        assert!(game.metadata.is_none());
     }
 
     #[test]

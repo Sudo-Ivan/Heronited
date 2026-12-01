@@ -25,14 +25,13 @@ use crate::services::steam_library::{SteamState, Summary};
 use crate::services::xbox_library::Found;
 
 /// The store pages, in the order of the list (and of LB / RB).
-pub const PAGES: [Page; 11] = [
+pub const PAGES: [Page; 10] = [
     Page::Steam,
     Page::Epic,
     Page::Gog,
     Page::Amazon,
     Page::Abandonware,
     Page::Xbox,
-    Page::Minecraft,
     Page::BattleNet,
     Page::Ea,
     Page::Ubisoft,
@@ -41,9 +40,8 @@ pub const PAGES: [Page; 11] = [
 
 /// The list's groups: the stores Heronited signs in to or reads, then the
 /// ones whose own program runs (under Wine on Linux).
-const GROUPS: [(&str, &[Page]); 3] = [
+const GROUPS: [(&str, &[Page]); 2] = [
     (n_!("Stores"), &[Page::Steam, Page::Epic, Page::Gog, Page::Amazon, Page::Abandonware, Page::Xbox]),
-    (n_!("Game libraries"), &[Page::Minecraft]),
     (n_!("Store apps"), &[Page::BattleNet, Page::Ea, Page::Ubisoft, Page::Rockstar]),
 ];
 
@@ -161,14 +159,6 @@ fn glance_of(page: Page, cx: &App) -> Glance {
         Page::Xbox => crate::services::xbox_library_started(cx).map_or_else(unknown, |s| {
             let s = s.read(cx);
             xbox_glance(s.found.as_ref(), s.syncing)
-        }),
-        Page::Minecraft => crate::services::minecraft_started(cx).map_or_else(unknown, |s| {
-            let n = s.read(cx).instances().len();
-            if n == 0 {
-                glance(Dot::On, tr!("No instances yet"))
-            } else {
-                glance(Dot::On, trn!(n, "{n} instance", "{n} instances"))
-            }
         }),
         Page::BattleNet => client(Client::BattleNet),
         Page::Ea => client(Client::Ea),
@@ -298,14 +288,15 @@ mod tests {
         assert_eq!(switch(Page::Epic, Pad::RB), Some(Page::Gog));
         assert_eq!(switch(Page::Amazon, Pad::RB), Some(Page::Abandonware));
         assert_eq!(switch(Page::Abandonware, Pad::RB), Some(Page::Xbox));
-        assert_eq!(switch(Page::Xbox, Pad::RB), Some(Page::Minecraft));
-        assert_eq!(switch(Page::Minecraft, Pad::RB), Some(Page::BattleNet));
+        assert_eq!(switch(Page::Xbox, Pad::RB), Some(Page::BattleNet));
         assert_eq!(switch(Page::Rockstar, Pad::RB), Some(Page::Steam));
         assert_eq!(switch(Page::Steam, Pad::LB), Some(Page::Rockstar));
-        assert_eq!(switch(Page::BattleNet, Pad::LB), Some(Page::Minecraft));
+        assert_eq!(switch(Page::BattleNet, Pad::LB), Some(Page::Xbox));
         assert_eq!(switch(Page::Gog, Pad::A), None);
         assert_eq!(switch(Page::Downloads, Pad::RB), None);
-        assert!(is_store_page(Page::Gog) && is_store_page(Page::Ubisoft) && !is_store_page(Page::Emulators));
+        assert!(
+            is_store_page(Page::Gog) && is_store_page(Page::Ubisoft) && !is_store_page(Page::Minecraft) && !is_store_page(Page::Emulators)
+        );
         // Only the stores this system has.
         assert_eq!(super::switch_in(&[Page::Steam], Page::Steam, Pad::RB), Some(Page::Steam));
     }
