@@ -4729,13 +4729,13 @@ dependencies = [
 
 [[package]]
 name = "heronite-package"
-version = "1.8.0"
+version = "1.11.2"
 dependencies = [
  "anyhow",
  "heronite-data",
  "heronite-platform",
  "log",
- "parking_lot",
+ "parking_lot 0.12.5",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -4907,7 +4907,7 @@ dependencies = [
 
 [[package]]
 name = "heronite-themes"
-version = "1.8.0"
+version = "1.11.2"
 dependencies = [
  "anyhow",
  "chrono",
@@ -4917,7 +4917,7 @@ dependencies = [
  "heronite-package",
  "image",
  "log",
- "roxmltree 0.21.1",
+ "roxmltree 0.21.2",
  "semver",
  "serde",
  "serde_json",
