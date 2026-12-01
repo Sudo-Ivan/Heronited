@@ -90,7 +90,7 @@ pub(super) fn act_label(act: &Act) -> (String, bool) {
         Act::Update(version) => (tr!("Update to {version}", version = version.clone()), true),
         Act::Apply => (tr!("Apply").into(), true),
         Act::Active => (tr!("Active").into(), false),
-        Act::Unsupported => (tr!("Needs a newer Heronite").into(), false),
+        Act::Unsupported => (tr!("Needs a newer Heronited").into(), false),
     }
 }
 

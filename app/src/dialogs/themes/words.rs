@@ -53,7 +53,7 @@ pub fn list_error(e: &ListError) -> String {
         ListError::Status(404) => tr!("There is no list at this address.").into(),
         ListError::Status(status) => tr!("The list's server answered with an error ({status}).", status),
         ListError::TooLarge => tr!("The list is larger than a list may be (1 MB).").into(),
-        ListError::Invalid(IndexError::NewerFormat(_)) => tr!("This list was made for a newer Heronite.").into(),
+        ListError::Invalid(IndexError::NewerFormat(_)) => tr!("This list was made for a newer Heronited.").into(),
         ListError::Invalid(IndexError::NotJson(_)) => tr!("This address does not hold a list of themes.").into(),
         ListError::Invalid(IndexError::WrongType(_)) => tr!("This list is not a list of themes.").into(),
         ListError::Invalid(IndexError::Invalid(_)) => tr!("The list has mistakes, so it is not used.").into(),

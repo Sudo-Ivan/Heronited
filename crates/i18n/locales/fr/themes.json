@@ -40,8 +40,6 @@
   "It replaces version {installed}. Its variant and options stay as you set them.": "Remplace la version {installed}. Sa variante et ses options restent telles que vous les avez réglées.",
   "It was made for a newer Heronite. Update Heronite to use it.": "Ce thème a été conçu pour une version plus récente d’Heronite. Mettez à jour Heronite pour l’utiliser.",
   "Its files are read from the folder of this list and checked against it (SHA-256).": "Ses fichiers sont lus depuis le dossier de cette liste et vérifiés avec elle (SHA-256).",
-  "Its package is checked against the Heronite list (SHA-256) before anything is installed.": "Son paquet est vérifié avec la liste Heronite (SHA-256) avant toute installation.",
-  "Its package is checked against this list (SHA-256), but Heronite does not know who keeps the list.": "Son paquet est vérifié avec cette liste (SHA-256), mais Heronite ne sait pas qui maintient cette liste.",
   "Its theme.toml has a mistake, so it cannot be used.": "Son fichier theme.toml contient une erreur et ne peut pas être utilisé.",
   "Its theme.toml has keys this Heronite does not know; they are left out.": "Son fichier theme.toml contient des clés inconnues de cette version d’Heronite ; elles sont ignorées.",
   "Keep": "Conserver",
@@ -52,7 +50,6 @@
   "No more lists can be added. Remove one first.": "Impossible d’ajouter plus de listes. Supprimez-en d’abord une.",
   "No theme matches.": "Aucun thème ne correspond.",
   "No themes here yet": "Aucun thème ici pour le moment",
-  "Nobody checked this file. A theme only changes how Heronite looks: nothing in it runs.": "Personne n’a vérifié ce fichier. Un thème change uniquement l’apparence d’Heronite : rien n’y est exécuté.",
   "Nobody checked this repository. A theme only changes how Heronite looks: nothing in it runs.": "Personne n’a vérifié ce dépôt. Un thème change uniquement l’apparence d’Heronite : rien n’y est exécuté.",
   "Nothing was installed. Choose another file, or ask the theme's author for one that works.": "Rien n’a été installé. Choisissez un autre fichier ou demandez une version fonctionnelle à l’auteur du thème.",
   "Nothing was installed. Try another address, or ask the theme's author for one that works.": "Rien n’a été installé. Essayez une autre adresse ou demandez-en une qui fonctionne à l’auteur du thème.",
@@ -122,5 +119,10 @@
   "{n} themes": "{n} thèmes",
   "{n} variant": "{n} variante",
   "{n} variants": "{n} variantes",
-  "{scheme} colours": "Couleurs {scheme}"
+  "{scheme} colours": "Couleurs {scheme}",
+  "Its package is checked against the Heronited list (SHA-256) before anything is installed.": "Son paquet est vérifié avec la liste Heronited (SHA-256) avant toute installation.",
+  "Its package is checked against this list (SHA-256), but Heronited does not know who keeps the list.": "Son paquet est vérifié avec cette liste (SHA-256), mais Heronited ne sait pas qui maintient cette liste.",
+  "Nobody checked this file. A theme only changes how Heronited looks: nothing in it runs.": "Personne n’a vérifié ce fichier. Un thème change uniquement l’apparence d’Heronited : rien n’y est exécuté.",
+  "Needs a newer Heronited": "Nécessite une version plus récente d’Heronited",
+  "This list was made for a newer Heronited.": "Cette liste a été conçue pour une version plus récente d’Heronited."
 }

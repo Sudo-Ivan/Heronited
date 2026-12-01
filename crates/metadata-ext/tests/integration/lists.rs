@@ -332,7 +332,7 @@ fn what_came_from_the_lists_former_address_is_from_the_heronite_list() {
 
     let installed = s.svc.installed_extensions();
     assert_eq!(installed[0].list.as_deref(), Some(lists::HERONITE_LIST), "read as the list's address now");
-    assert_eq!(lists::origin_among(&Lists::default(), &[], Some(lists::FORMER_HERONITE_LISTS[0])), Origin::Heronite);
+    assert_eq!(lists::origin_among(&Lists::default(), &[], Some(lists::FORMER_HERONITE_LISTS[0])), Origin::Heronited);
     assert!(Lists::default().is_builtin(lists::FORMER_HERONITE_LISTS[0]));
     assert_eq!(lists::current_address(OTHER), OTHER);
 

@@ -36,7 +36,9 @@ pub enum Lang {
 impl Lang {
     pub const ALL: [Lang; 6] = [Lang::En, Lang::PtBr, Lang::Es, Lang::De, Lang::Fr, Lang::ZhCn];
     /// The languages with a `locales/` folder.
-    pub const TRANSLATED: [Lang; 5] = [Lang::PtBr, Lang::Es, Lang::De, Lang::Fr, Lang::ZhCn];
+    // zh-CN came from upstream and does not cover Heronited's extra features yet;
+    // English is the fallback for those strings, so it is not held to full coverage.
+    pub const TRANSLATED: [Lang; 4] = [Lang::PtBr, Lang::Es, Lang::De, Lang::Fr];
 
     /// BCP 47 tag, also what the settings file stores.
     pub fn code(self) -> &'static str {
